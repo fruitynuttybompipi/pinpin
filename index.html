@@ -638,7 +638,7 @@ const petsOn=()=>{try{return localStorage.getItem('pinpin.pets')!=='off'}catch(e
 const pick=a=>a[Math.random()*a.length|0];
 let pets=[],tPet,petT=0;
 function schedulePet(ms){clearTimeout(tPet);tPet=setTimeout(spawnPet,ms)}
-function spawnPet(){schedulePet(6e4+Math.random()*12e4);// next visit in 1 to 3 minutes
+function spawnPet(){schedulePet(3e4+Math.random()*3e4);// next visit in 30 to 60 seconds
   if(!petsOn()||matchMedia('(prefers-reduced-motion: reduce)').matches||document.hidden||!$('#gate').hidden||pets.length>1)return;
   const kind=pets[0]?(pets[0].kind==='cat'?'dog':'cat'):pick(['cat','dog']),cat=kind==='cat';
   const P={kind,name:cat?'Oreo':'Kaya',speed:cat?90:30,fr:cat?CATF:DOGF,w:cat?64:72,dir:pick([1,-1]),state:'walk',until:0,born:performance.now(),frame:'',el:document.createElement('button')};
@@ -986,7 +986,7 @@ async function boot(){
 $('#logopin').innerHTML=px(PINR,{k:'#fff7e2','#':'#ff4d4d',d:'#a82222',w:'#fff'},26);$('#ficon').innerHTML=ICON.funnel;$('#cicon').innerHTML=ICON.clip;$('#setbtn').innerHTML=ICON.dots;$('#aicon').innerHTML=ICON.bell;$('#ccicon').innerHTML=px(['.k.....k.','kkkkkkkkk','k.......k','kkkkkkkkk','k.k.k.k.k','k.......k','k.k.k.k.k','kkkkkkkkk'],K,26);
 if(!REMOTE)S.cols.forEach(archiveDone);
 render();
-schedulePet(15e3);
+schedulePet(4e3);
 if(REMOTE)boot();
 }
 </script>
