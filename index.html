@@ -883,7 +883,7 @@ async function boot(){
 {const c=document.createElement('canvas');c.width=c.height=48;const x=c.getContext('2d');
   for(let i=0;i<2304;i++){const r=Math.random();if(r<.17){x.fillStyle=r<.1?'rgba(0,0,0,.14)':'rgba(255,255,255,.1)';x.fillRect(i%48,i/48|0,1,1)}}
   document.body.style.setProperty('--tex',`url(${c.toDataURL()})`)}
-$('#logopin').innerHTML=pinSvg('logo',26);$('#ficon').innerHTML=ICON.funnel;$('#cicon').innerHTML=ICON.clip;$('#setbtn').innerHTML=ICON.dots;$('#aicon').innerHTML=ICON.bell;$('#ccicon').innerHTML=ICON.cal;
+$('#logopin').innerHTML=px(PINR,{k:'#fff7e2','#':'#ff4d4d',d:'#a82222',w:'#fff'},26);$('#ficon').innerHTML=ICON.funnel;$('#cicon').innerHTML=ICON.clip;$('#setbtn').innerHTML=ICON.dots;$('#aicon').innerHTML=ICON.bell;$('#ccicon').innerHTML=ICON.cal;
 if(!REMOTE)S.cols.forEach(archiveDone);
 render();
 if(REMOTE)boot();
