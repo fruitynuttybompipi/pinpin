@@ -12,7 +12,7 @@ with sync_playwright() as p:
     pg.add_init_script("navigator.clipboard.writeText=t=>{window.__copied=t;return Promise.resolve()}")
     pg.goto(url)
     pg.wait_for_timeout(800)
-    assert pg.locator(".col").count() == 4, "seed lists"
+    assert pg.locator(".col").count() == 5, "seed lists"
     assert pg.locator(".note").count() == 7, "seed notes"
 
     # urgency cues on the sample notes
@@ -39,7 +39,7 @@ with sync_playwright() as p:
 
     # drag it to Done
     src = pg.locator(".note", has_text="Test note").bounding_box()
-    dst = pg.locator(".col").nth(3).locator(".cbody").bounding_box()
+    dst = pg.locator(".col").nth(4).locator(".cbody").bounding_box()
     pg.mouse.move(src["x"] + 40, src["y"] + 30)
     pg.mouse.down()
     pg.mouse.move(src["x"] + 80, src["y"] + 60, steps=5)
@@ -47,7 +47,7 @@ with sync_playwright() as p:
     pg.wait_for_timeout(200)
     pg.mouse.up()
     pg.wait_for_timeout(300)
-    done = pg.locator(".col").nth(3)
+    done = pg.locator(".col").nth(4)
     assert done.locator(".note", has_text="Test note").count() == 1, "dragged to Done"
     assert done.locator(".note.isdone", has_text="Test note").count() == 1, "done stamp"
     pg.screenshot(path="shot_board.png")

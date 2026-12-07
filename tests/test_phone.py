@@ -15,7 +15,7 @@ with sync_playwright() as p:
     pg.add_init_script("window.PP_LOCAL=true")  # these tests cover the single-device board
     pg.goto(url); pg.wait_for_timeout(700)
     assert pg.evaluate("document.documentElement.scrollWidth") <= 390, "page wider than phone"
-    assert pg.locator("#jump button").count() == 5, "list switcher"
+    assert pg.locator("#jump button").count() == 6, "list switcher"
     pg.screenshot(path="m_board.png")
     pg.locator("#jump button", has_text="Doing").click(); pg.wait_for_timeout(900)
     assert "on" in pg.locator("#jump button", has_text="Doing").get_attribute("class"), "switcher follows scroll"

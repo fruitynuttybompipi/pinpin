@@ -267,5 +267,5 @@ do $$ begin
   end if;
 end $$;
 insert into public.pp_lists (name, pos, is_done)
-  select * from (values ('Ideas', -1::double precision, false), ('To do', 0, false), ('Doing', 1, false), ('Done', 2, true)) v
+  select * from (values ('Ideas', -1::double precision, false), ('To do', 0, false), ('Doing', 1, false), ('Review', 1.5, false), ('Done', 2, true)) v
   where not exists (select 1 from public.pp_lists);
