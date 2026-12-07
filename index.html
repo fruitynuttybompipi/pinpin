@@ -883,7 +883,7 @@ async function boot(){
   catch(e){return gate("Couldn't reach the server. Check your connection and reload.")}
   sb.auth.onAuthStateChange(ev=>{if(ev==='SIGNED_OUT')location.reload()});
   const{data:{session}}=await sb.auth.getSession();
-  if(!session)return gate(`Sign in with your ${CFG.emailDomain?'@'+CFG.emailDomain+' ':''}Google account.`,true);
+  if(!session)return gate('Sign in with your authorized Gmail',true);
   const{data:who,error}=await sb.rpc('pp_whoami');
   if(error)return gate(`Couldn't check your account: ${error.message}. Has schema.sql been run in Supabase?`,false,true);
   if(!who?.id)return gate(`${who?.email||'This account'} isn't on the PINPIN team yet. Ask the owner to add you.`,false,true);
