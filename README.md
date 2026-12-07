@@ -7,7 +7,7 @@ A pixel-art corkboard kanban board for the DC team. Tasks are sticky notes held 
 - Calendar view with leave and Selangor public holidays
 - On leave tab: AL / MC, half days, working-day counts, reminders the working day before
 - Copy button: a ready-to-paste **DC Weekly Update** for chat
-- Alerts (bell): leave applications, notes due within 3 days and on the day, overdue every 3 days, Doing/Review notes idle 7+ days, being put in charge, comments on your notes, your notes moved to Done, lists over their limit, and a Monday reminder to send the DC Weekly Update
+- Alerts (bell): leave applications and teammates on leave (3 days before, the day before, on the day), notes due within 3 days and on the day, overdue every 3 days, Doing/Review notes idle 7+ days, being put in charge, comments on your notes, your notes moved to Done, lists over their limit, and a Monday reminder to send the DC Weekly Update
 - Content Calendar button in the top bar links to the team content calendar
 - Done keeps at most 20 notes: the 10 oldest are archived when it passes 20, and notes done 3+ weeks ago are archived. See them with **Filter > Archived**.
 

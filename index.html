@@ -562,6 +562,11 @@ function alerts(){
         if(idle>=7){const n=Math.floor(idle/7);out.push({key:`stale:${id}:${n}`,kind:'stale',id,at:t+n*7*DAY,text:`${q(k)} in ${c.name} has had no update for ${dtxt(idle)}`})}}}}
   for(const l of S.leave)if(l.made&&l.by!==S.me&&now-l.made<14*DAY)
     out.push({key:'leave:'+l.id,kind:'leave',go:'leave',at:l.made,text:`${pname(l.person)} applied for ${l.type}: ${lrange(l)} (${dtxt(ldays(l))})`});
+  // someone else's leave coming up: 3 days before, the day before, and on the day
+  for(const l of S.leave){if(l.person===S.me||!ldays(l))continue;const start=pd(l.from).getTime(),d=Math.round((start-today())/DAY),who=pname(l.person),r=`${lrange(l)} (${dtxt(ldays(l))})`;
+    if(d>1&&d<=3)out.push({key:'lv3:'+l.id,kind:'leave',go:'leave',at:start-3*DAY,text:`${who} is on ${l.type} in ${d} days: ${r}`});
+    else if(d===1)out.push({key:'lv1:'+l.id,kind:'leave',go:'leave',at:start-DAY,text:`${who} is on ${l.type} tomorrow: ${r}`});
+    else if(d<=0&&l.to>=iso(today()))out.push({key:'lv0:'+l.id,kind:'leave',go:'leave',at:start,text:`${who} is on ${l.type} today: ${r}`})}
   const myName=per(S.me)?.name,recent=t=>t&&now-t<14*DAY;
   for(const c of S.cols){const live=c.cards.filter(id=>S.cards[id]&&!isArch(S.cards[id])).length;
     if(c.limit&&live>c.limit)out.push({key:`wip:${c.id}:${iso(today())}`,kind:'wip',go:'board',at:today().getTime(),text:`"${c.name}" has ${live} notes, over its limit of ${c.limit}`});
