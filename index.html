@@ -577,7 +577,7 @@ function alerts(){
       if(REMOTE&&mine&&c.done&&recent(k.doneAt)&&k.actBy&&k.actBy!==myName&&/^moved this to/.test(k.act||''))out.push({key:`done:${id}:${k.doneAt}`,kind:'done',id,at:k.doneAt,text:`${k.actBy} moved ${q(k)} to ${c.name}`})}}
   // Monday: nudge the owner to send the weekly update
   if(OWNER&&today().getDay()===1)out.push({key:'weekly:'+iso(today()),kind:'weekly',go:'copy',at:today().getTime(),text:"It's Monday: tap to copy the DC Weekly Update"});
-  return out.sort((a,b)=>b.at-a.at)}
+  return out.sort((a,b)=>b.at-a.at).slice(0,15)}// newest 15 only; older ones drop off
 const AI={soon:()=>ICON.clock,late:()=>'!',stale:()=>'Zz',leave:()=>'LV',tag:()=>'@',cm:()=>ICON.bub,done:()=>'OK',wip:()=>'++',weekly:()=>ICON.clip};
 function renderAlerts(){const A=alerts(),pop='Notification' in window&&Notification.permission==='default';
   const box=$('#apop');box.style.top=$('.rail').getBoundingClientRect().bottom+8+'px';
