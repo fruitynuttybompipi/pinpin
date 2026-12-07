@@ -31,7 +31,7 @@ button,input,select,textarea{font:inherit;color:inherit}
 .btn{text-decoration:none;font:12px/1.3 "Press Start 2P",monospace;color:var(--ink);background:#ffe066;border:0;margin:3px;padding:10px 12px;min-height:44px;display:inline-flex;align-items:center;gap:8px;cursor:pointer;box-shadow:var(--px),4px 6px 0 2px rgba(0,0,0,.3)}
 .btn:active{transform:translate(3px,4px);box-shadow:var(--px)}
 .btn.ghosty{background:var(--paper)}.btn.on{background:var(--red);color:#fff}.btn.danger{background:var(--red);color:#fff}
-.btn.sm{min-height:36px;padding:6px 9px}
+.btn.sm{min-height:36px;padding:6px 9px}.btn:disabled{opacity:.45;cursor:default;box-shadow:var(--px)}
 input,select,textarea{color-scheme:light;font-size:16px;color:var(--ink);background:var(--paper);border:3px solid var(--line);border-radius:0;padding:8px 10px;min-height:44px}
 input[type=date]{cursor:pointer}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
@@ -581,7 +581,7 @@ function alerts(){
 const AI={soon:()=>ICON.clock,late:()=>'!',stale:()=>'Zz',leave:()=>'LV',tag:()=>'@',cm:()=>ICON.bub,done:()=>'OK',wip:()=>'++',weekly:()=>ICON.clip};
 function renderAlerts(){const A=alerts(),pop='Notification' in window&&Notification.permission==='default';
   const box=$('#apop');box.style.top=$('.rail').getBoundingClientRect().bottom+8+'px';
-  box.innerHTML=`<div class="ahead"><h2 class="dh">Alerts</h2>${A.some(a=>!seen.has(a.key))?'<button class="btn ghosty sm" data-act="readall">Read all</button>':''}${pop?'<button class="btn ghosty sm" data-act="popups">Pop-up alerts</button>':''}</div>
+  box.innerHTML=`<div class="ahead"><h2 class="dh">Alerts</h2><button class="btn ghosty sm" data-act="readall"${A.some(a=>!seen.has(a.key))?'':' disabled'}>Mark all as read</button>${pop?'<button class="btn ghosty sm" data-act="popups">Pop-up alerts</button>':''}</div>
 <ul class="alist">${A.map(a=>`<li><button class="alit${seen.has(a.key)?'':' new'}" data-act="alert" data-k="${esc(a.key)}" data-go="${esc(a.id||a.go)}"><span class="ai ${a.kind}">${AI[a.kind]()}</span><span>${esc(a.text)}<small>${ago(a.at)}</small></span></button></li>`).join('')||'<p class="nope">All quiet. Nothing needs you.</p>'}</ul>`}
 // bell count, and a system pop-up for new ones while PINPIN is open in the background
 let popped=null;
