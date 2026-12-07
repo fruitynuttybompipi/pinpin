@@ -158,6 +158,10 @@ input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color])
 .ic{display:inline-flex;align-items:center;gap:4px}
 .avas{display:flex;margin-left:auto}.avas .ava+.ava{margin-left:-6px}
 .ava{display:inline-grid;place-items:center;width:26px;height:26px;flex:none;font:11px "Press Start 2P",monospace;color:var(--ink);background:var(--c);border:2px solid var(--line)}
+.ava.pix{overflow:hidden}.ava.pix svg{width:100%;height:100%;display:block}
+.pind{max-width:420px}.pind input{width:100%;font:22px/1.2 "Press Start 2P",monospace;letter-spacing:4px;text-align:center}.pind .warnmsg{color:#c1121f;min-height:1.4em}
+.avd{max-width:720px}.avrow{display:flex;gap:24px;flex-wrap:wrap;align-items:flex-start}.avbig{flex:none;width:160px;height:160px;background:var(--c);border:4px solid var(--line);box-shadow:6px 6px 0 rgba(0,0,0,.25)}.avbig svg{width:100%;height:100%;display:block}
+.avopts{flex:1;min-width:260px}.avopts .chips{display:flex;flex-wrap:wrap;gap:6px}.avpick{padding:2px;background:#fff8e6;border:3px solid var(--line);line-height:0;cursor:pointer}.avpick.on{outline:4px solid #ff4d4d;outline-offset:1px}.avpick svg{width:44px;height:44px}
 .note.isdone h3{text-decoration:line-through 3px;padding-right:64px}
 .note.isdone::after{content:"DONE";position:absolute;right:8px;top:10px;padding:5px 6px;font:12px "Press Start 2P",monospace;color:#d62828;border:3px solid #d62828;background:rgba(255,255,255,.4);transform:rotate(-14deg);opacity:.85}
 .note.hide{display:none}
@@ -272,7 +276,6 @@ dialog::backdrop{background:rgba(20,10,4,.6)}
 .sws{display:flex;flex-wrap:wrap;gap:10px;padding-right:40px}
 .sw{width:40px;height:40px;flex:none;border:3px solid var(--line);cursor:pointer}
 .sw.on{outline:3px solid var(--line);outline-offset:3px}
-.newlab{width:150px;min-height:40px}
 .prg{-webkit-appearance:none;appearance:none;width:100%;height:30px;min-height:0;margin:10px 0;padding:0;border:3px solid var(--line);cursor:pointer;background:repeating-linear-gradient(90deg,transparent 0 calc(10% - 2px),rgba(0,0,0,.2) calc(10% - 2px) 10%),linear-gradient(90deg,var(--pc) var(--p),#fff 0)}
 .prg::-webkit-slider-thumb{-webkit-appearance:none;width:24px;height:42px;background:#ffe066;border:3px solid var(--line);box-shadow:3px 3px 0 var(--line);cursor:grab}
 .prg::-moz-range-thumb{width:18px;height:36px;border-radius:0;background:#ffe066;border:3px solid var(--line);box-shadow:3px 3px 0 var(--line);cursor:grab}
@@ -299,6 +302,8 @@ dialog::backdrop{background:rgba(20,10,4,.6)}
 </style>
 <dialog id="dlg" aria-label="Edit note"></dialog>
 <dialog id="set" class="set" aria-label="Board settings"></dialog>
+<dialog id="pinD" class="pind" aria-label="Owner PIN"></dialog>
+<dialog id="avD" class="avd" aria-label="Your pixel avatar"></dialog>
 <style>
 .fab{position:fixed;right:max(2vw,16px);bottom:calc(18px + env(safe-area-inset-bottom));z-index:40;display:grid;place-items:center;width:58px;height:58px;color:var(--ink);background:#ffe066;border:3px solid var(--line);border-radius:50%;box-shadow:4px 5px 0 rgba(0,0,0,.35);transition:transform .12s}
 .fab:hover{transform:translateY(-3px)}.fab:active{transform:translate(2px,3px);box-shadow:1px 2px 0 rgba(0,0,0,.35)}
@@ -327,6 +332,7 @@ dialog::backdrop{background:rgba(20,10,4,.6)}
 <button class="btn gbtn" id="gin" data-act="signin" hidden><img src="google-g.svg" alt="" width="28" height="28">Sign in with Google</button><button class="btn ghosty" id="gout" data-act="signout" hidden>Use another account</button></div></div>
 
 <script src="config.js?v=1"></script>
+<script src="avatar.js?v=1"></script>
 <script>
 {
 const $=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>[...r.querySelectorAll(s)];
@@ -412,7 +418,7 @@ U.calM.setDate(1);
 const colOf=id=>S.cols.find(c=>c.cards.includes(id));
 const lab=id=>S.labels.find(l=>l.id===id),per=id=>S.people.find(p=>p.id===id);
 const initials=n=>(String(n).trim().split(/\s+/).map(w=>w[0]).join('').slice(0,2)||'?').toUpperCase();
-const avaHTML=p=>`<span class="ava" style="--c:${esc(p.color)}" title="${esc(p.name)}">${esc(initials(p.name))}</span>`;
+const avaHTML=p=>`<span class="ava${p.avatar&&window.PixelAvatar?.parse(p.avatar)?' pix':''}" style="--c:${esc(p.color)}" title="${esc(p.name)}">${p.avatar&&window.PixelAvatar?.parse(p.avatar)?PixelAvatar.svg(p.avatar):esc(initials(p.name))}</span>`;
 const fmt=s=>{const d=pd(s);return `${MON[d.getMonth()]} ${d.getDate()}`};
 const daysTo=k=>Math.round((pd(k.due)-today())/864e5);
 function dueState(k,done){if(!k.due)return'';if(done)return'ok';const d=daysTo(k);return d<0?'over':d===0?'today':d<=3?'soon':''}
@@ -506,8 +512,10 @@ const DOW=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
 const day=s=>{const d=pd(s);return`${DOW[d.getDay()]} ${d.getDate()} ${MONTH[d.getMonth()].slice(0,3)}`};
 function report(){
   const t=today(),out=[],all=[];
-  for(const c of S.cols){if(/idea/i.test(c.name))continue;// shortcut: Ideas lists skipped by name; add a per-list toggle if lists get renamed
-    const ks=c.cards.map(id=>S.cards[id]).filter(k=>k&&match(k));if(!ks.length)continue;all.push(...ks.map(k=>[k,c]));
+  const STAGE=['to do','doing','review','done'],rank=c=>{const i=STAGE.indexOf(c.name.trim().toLowerCase());return i<0?STAGE.length:i};
+  for(const c of S.cols.filter(c=>!/idea/i.test(c.name)).sort((a,b)=>rank(a)-rank(b))){// shortcut: Ideas lists skipped by name; add a per-list toggle if lists get renamed
+    const ks=c.cards.map(id=>S.cards[id]).filter(k=>k&&match(k));
+    if(!ks.length){if(rank(c)<STAGE.length)out.push('',`*${c.name.toUpperCase()}* (0)`,'– nothing here');continue}all.push(...ks.map(k=>[k,c]));
     out.push('',`*${c.name.toUpperCase()}* (${ks.length})`);
     ks.forEach((k,i)=>{const h=hot(k,c),st=dueState(k,c.done),who=k.people.map(per).filter(Boolean).map(p=>p.name).join(', ')||'unassigned';
       const flag=(c.done?'✅ ':'')+(h.includes('late')?'🚨 ':'')+(h.includes('soon')?'⏰ ':'')+(h.includes('urgent')?'🔥 ':'');
@@ -690,7 +698,7 @@ ${U.isNew?'<h2 class="dh">New note</h2>':''}
 <label class="lbl" for="et">Title</label><input id="et" class="ttl" data-f="title" data-need="title" placeholder="What needs doing?" value="${esc(k.title)}">${REMOTE&&k.act&&!U.isNew?`<p class="actl">${esc(k.actBy)} ${esc(k.act)} · ${ago(k.actAt)}</p>`:''}
 <div class="row"><div><label class="lbl" for="ec">List</label><select id="ec" data-f="col">${S.cols.map(c=>`<option value="${esc(c.id)}"${c===col?' selected':''}>${esc(c.name)}</option>`).join('')}</select></div>
 <div><label class="lbl" for="edue">Due</label><input id="edue" type="date" data-f="due" data-need="due" value="${esc(k.due)}"></div>${k.due?'<button class="btn ghosty" data-act="nodue">Clear date</button>':''}</div>
-<span class="lbl">Labels</span><div class="chips" data-need="labels">${S.labels.map(l=>{const on=k.labels.includes(l.id);return`<button class="chip${on?' on':''}" style="--c:${esc(l.color)}" data-act="tlab" data-id="${esc(l.id)}" aria-pressed="${on}">${esc(l.name)}</button>`}).join('')}<input class="newlab" placeholder="+ new label" aria-label="New label name, press Enter"></div>
+<span class="lbl">Labels</span><div class="chips" data-need="labels">${S.labels.map(l=>{const on=k.labels.includes(l.id);return`<button class="chip${on?' on':''}" style="--c:${esc(l.color)}" data-act="tlab" data-id="${esc(l.id)}" aria-pressed="${on}">${esc(l.name)}</button>`}).join('')}<button class="linkish" data-act="settings">+ Add labels in settings</button></div>
 <span class="lbl">Person in charge</span><div class="chips" data-need="people">${S.people.map(p=>{const on=k.people.includes(p.id);return`<button class="chip${on?' on':''}" style="--c:${esc(p.color)}" data-act="tper" data-id="${esc(p.id)}" aria-pressed="${on}">${avaHTML(p)}${esc(p.name)}</button>`}).join('')}</div>
 <label class="lbl" for="epr">Progress <span id="prv">${k.progress}%</span></label><input id="epr" class="prg" type="range" min="0" max="100" step="5" data-f="progress" value="${k.progress}" style="--p:${k.progress}%;--pc:${pcolor(k.progress)}">
 <label class="lbl" for="eds">Notes</label><textarea id="eds" data-f="desc" data-need="desc" rows="4" placeholder="Details, links, brain dump…">${esc(k.desc)}</textarea>
@@ -716,6 +724,7 @@ function moveTo(k,to){const from=colOf(k.id);if(!to||from===to)return;touch(k);f
 function setHTML(){const me=per(S.me);return `<button class="btn ghosty x" data-act="close" aria-label="Close">X</button><div class="dlgin">
 <h2 class="dh">Board settings</h2>
 ${REMOTE?`<p class="hint">Signed in as ${esc(WHO.email||'')}${OWNER?' (owner)':''}. <button class="linkish" data-act="signout">Sign out</button></p>`:''}
+<span class="lbl">Your avatar</span><div class="srow">${me?avaHTML(me):''}<button class="btn ghosty" data-act="avedit">${me?.avatar?'Edit my avatar':'Make my pixel avatar'}</button></div>
 <span class="lbl">People</span>${!OWNER?S.people.map(p=>`<div class="srow">${avaHTML(p)}<span>${esc(p.name)}</span></div>`).join(''):S.people.map(p=>`<div class="srow">${avaHTML(p)}<input data-pn="${esc(p.id)}" value="${esc(p.name)}" aria-label="Name">${REMOTE?`<input data-pe="${esc(p.id)}" type="email" value="${esc(p.email||'')}" aria-label="Company email">`:`<label class="me"><input type="radio" name="me" value="${esc(p.id)}"${p.id===S.me?' checked':''}>me</label>`}${p.id===S.me?'':`<button class="btn ghosty sm" data-act="delper" data-id="${esc(p.id)}" aria-label="Remove ${esc(p.name)}">X</button>`}</div>`).join('')}
 ${OWNER?`<form class="sadd${REMOTE?' two':''}" data-kind="per"><input placeholder="Add a person" aria-label="New person name">${REMOTE?`<input type="email" class="pe" placeholder="name@${esc(CFG.emailDomain||'company.com')}" aria-label="Their company email">`:''}<button class="btn">Add</button></form>`:''}
 ${REMOTE&&OWNER?'<p class="hint">Only people listed here can sign in, with their company Google account.</p>':''}
@@ -727,8 +736,41 @@ ${REMOTE&&OWNER?'<p class="hint">Only people listed here can sign in, with their
 ${!REMOTE||OWNER?`<textarea id="rt" rows="3" placeholder="…or paste a backup here" aria-label="Paste a backup"></textarea>
 <div class="row"><button class="btn ghosty" data-act="restore">${REMOTE?'Add backup to team board':'Restore backup'}</button>${REMOTE?'':'<button class="btn danger" data-act="reset">Clear the board</button>'}</div>
 ${REMOTE?'<p class="hint">Adds the notes, labels and leave from a PINPIN backup (like the one from your old single-device board). People are matched by name.</p>':''}`:''}</div>`}
-setD.addEventListener('close',render);
+setD.addEventListener('close',()=>{render();if(dlg.open&&S.cards[U.ed])rerender(dlg,edHTML)});// new labels show in an open note
 // two-click confirm: first click arms the button, second does it
+// owner PIN before anything that bins a lot at once. Only its SHA-256 ships, never the digits.
+// shortcut: checked in the browser, so it stops slips, not someone set on it; move it server-side if that matters
+const PIN_HASH='3ad12b8641d8b3b30d69f0b6664a450976c951bc78d1dca928b7f5f0a5569e3f';
+function askPin(what,then){const d=$('#pinD');
+  d.innerHTML=`<button class="btn ghosty x" data-act="close" aria-label="Close">X</button><form class="dlgin" id="pinf"><h2 class="dh">Owner PIN</h2><p>${esc(what)}</p>
+<label class="lbl" for="pinin">PIN</label><input id="pinin" type="password" inputmode="numeric" autocomplete="off" maxlength="12">
+<p class="hint">Hint: my DOB (YYMMDD)</p><p class="warnmsg" id="pinmsg" role="alert"></p>
+<div class="row"><button class="btn danger">Confirm</button></div></form>`;
+  d.showModal();$('#pinin').focus();
+  $('#pinf').onsubmit=async e=>{e.preventDefault();
+    const h=[...new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode($('#pinin').value.trim())))].map(x=>x.toString(16).padStart(2,'0')).join('');
+    if(h!==PIN_HASH){$('#pinmsg').textContent='Wrong PIN.';$('#pinin').select();return}
+    d.close();then()}}
+/* pixel avatar builder: first visit, and Settings > Your avatar */
+function avHTML(){const A=PixelAvatar,a=A.parse(U.av),me=per(S.me)||{},v=(k,val)=>A.code({...a,[k]:val});
+  const pick=(k,list,lab)=>list.map((x,i)=>`<button class="avpick${a[k]===i?' on':''}" data-act="av" data-k="${k}" data-v="${i}" aria-pressed="${a[k]===i}" aria-label="${lab(x,i)}">${A.svg(v(k,i))}</button>`).join('');
+  const sw=(k,list,lab)=>list.map((c,i)=>`<button class="sw${a[k]===i?' on':''}" style="background:${c}" data-act="av" data-k="${k}" data-v="${i}" aria-pressed="${a[k]===i}" aria-label="${lab} ${i+1}"></button>`).join('');
+  return `${U.avFirst?'':'<button class="btn ghosty x" data-act="close" aria-label="Close">X</button>'}<div class="dlgin"><h2 class="dh">${U.avFirst?'Welcome! Pick your pixel look':'Your pixel avatar'}</h2>
+${U.avFirst?'<p class="hint">It shows next to your name on PINPIN and the Content Calendar. You can change it any time in settings.</p>':''}
+<div class="avrow"><div class="avbig" style="--c:${esc(me.color||'#ffd43b')}">${A.svg(a,160,'Your avatar')}</div><div class="avopts">
+<span class="lbl">Body</span><div class="chips">${['m','f'].map(g=>`<button class="chip${a.g===g?' on':''}" data-act="av" data-k="g" data-v="${g}" aria-pressed="${a.g===g}">${g==='m'?'Male':'Female'}</button>`).join('')}</div>
+<span class="lbl">Skin</span><div class="sws">${sw('skin',A.SKIN,'Skin tone')}</div>
+<span class="lbl">Hair</span><div class="chips">${pick('style',A.STYLES[a.g],x=>x.name+' hair')}</div>
+<span class="lbl">Hair colour</span><div class="sws">${sw('hair',A.HAIR,'Hair colour')}</div>
+<span class="lbl">Face</span><div class="chips">${pick('face',A.FACES,x=>x.name+' face')}</div>
+<span class="lbl">Shirt</span><div class="sws">${sw('shirt',A.SHIRT,'Shirt colour')}</div>
+</div></div>
+<div class="row"><button class="btn" data-act="avsave">Save</button><button class="btn ghosty" data-act="avrand">Shuffle</button>${U.avFirst?'<button class="btn ghosty" data-act="close">Later</button>':''}</div></div>`}
+function openAv(first){if(!window.PixelAvatar)return;const me=per(S.me);U.av=me?.avatar&&PixelAvatar.parse(me.avatar)?me.avatar:PixelAvatar.random();U.avFirst=first;
+  const d=$('#avD');d.innerHTML=avHTML();if(!d.open)d.showModal()}
+async function saveAv(){const me=per(S.me);if(!me)return;
+  if(REMOTE){const{error}=await sb.rpc('pp_set_avatar',{a:U.av});if(error){toast(friendly(error));return}}
+  me.avatar=U.av;if(!REMOTE)save();$('#avD').close();render();if(setD.open)rerender(setD,setHTML);toast('Looking sharp.')}
 const armed=(b,txt)=>{if(b.dataset.armed)return true;b.dataset.armed=1;b.textContent=txt;return false};
 
 /* ---------- clicks ---------- */
@@ -775,8 +817,8 @@ document.addEventListener('click',e=>{
     case'rename':U.menu=null;U.renaming=colId;renderBoard();break;
     case'toggledone':col.done=!col.done;save();renderBoard();break;
     case'lim':col.limit=Math.max(0,col.limit+ +b.dataset.d);save();renderBoard();break;
-    case'delcol':if(!armed(b,col.cards.length?`Sure? Bins ${col.cards.length} note${col.cards.length>1?'s':''}`:'Sure?'))break;
-      col.cards.forEach(x=>delete S.cards[x]);S.cols=S.cols.filter(c=>c!==col);U.menu=null;save();renderBoard();break;
+    case'delcol':U.menu=null;renderBoard();askPin(`Delete the list “${col.name}”${col.cards.length?` and its ${col.cards.length} note${col.cards.length>1?'s':''}`:''}?`,()=>{
+      col.cards.forEach(x=>delete S.cards[x]);S.cols=S.cols.filter(c=>c!==col);save();renderBoard()});break;
     case'mon':{const d=+b.dataset.d;U.calM=d?new Date(U.calM.getFullYear(),U.calM.getMonth()+d,1):(t=>(t.setDate(1),t))(today());renderCal();break}
     case'close':b.closest('dialog').close();break;
     case'ncolor':k.color=b.dataset.c;touch(k);save();rerender(dlg,edHTML);laterView();break;
@@ -794,8 +836,12 @@ document.addEventListener('click',e=>{
       if(REMOTE){toast(`Added ${importBackup(s)} notes to the team board.`);setD.close();break}
       if(!armed(b,'Sure? This replaces the board'))break;
       S=normalize(s);U.fl.clear();U.fp.clear();save();setD.close();toast('Board restored.');break}
-    case'reset':if(!armed(b,'Sure? Every note goes'))break;
-      S.cards={};S.sample=false;S.cols=['To do','Doing','Done'].map((n,i)=>({id:uid(),name:n,cards:[],done:i===2,limit:0}));save();setD.close();toast('Fresh cork. Pin away.');break;
+    case'reset':setD.close();askPin('Clear the board? Every note goes.',()=>{
+      S.cards={};S.sample=false;S.cols=['Ideas','To do','Doing','Review','Done'].map(n=>({id:uid(),name:n,cards:[],done:n==='Done',limit:0}));save();render();toast('Fresh cork. Pin away.')});break;
+    case'avedit':openAv(false);break;
+    case'av':{const a=PixelAvatar.parse(U.av);a[b.dataset.k]=b.dataset.k==='g'?b.dataset.v:+b.dataset.v;U.av=PixelAvatar.code(a);rerender($('#avD'),avHTML);break}
+    case'avrand':U.av=PixelAvatar.random();rerender($('#avD'),avHTML);break;
+    case'avsave':saveAv();break;
   }
 });
 
@@ -835,19 +881,9 @@ document.addEventListener('submit',e=>{
     if(REMOTE&&kind==='per'&&!(em.endsWith('@'+(CFG.emailDomain||''))&&em.indexOf('@')>0)){toast(`Add their @${CFG.emailDomain} email too.`);return}
     arr.push({id:uid(),name:v,color:PAL[(arr.length*3)%PAL.length],...(kind==='per'&&REMOTE?{email:em}:{})});save();rerender(setD,setHTML);$(`.sadd[data-kind=${kind}] input`,setD).focus()}
 });
-// new label from the note editor: on Enter, or when the box loses focus (tapping away on a phone)
-function addLab(t,wait){const v=t.value.trim(),k=S.cards[U.ed];t.value='';if(!v||!k)return;
-  const l=S.labels.find(x=>x.name.toLowerCase()===v.toLowerCase())||{id:uid(),name:v,color:PAL[(S.labels.length*3)%PAL.length]};
-  if(!S.labels.includes(l))S.labels.push(l);if(k.labels.includes(l.id))return;k.labels.push(l.id);save();laterView();
-  const chip=()=>t.insertAdjacentHTML('beforebegin',`<button class="chip on" style="--c:${esc(l.color)}" data-act="tlab" data-id="${esc(l.id)}" aria-pressed="true">${esc(l.name)}</button>`);
-  if(!wait)return chip();
-  // focus leaves on pointer-down: a new chip now could shift the button being clicked, so add it once the click is done
-  let done=false;const go=()=>{if(done)return;done=true;removeEventListener('pointerup',go,true);setTimeout(chip,0)};addEventListener('pointerup',go,true);setTimeout(go,800)}
-document.addEventListener('focusout',e=>{if(e.target.classList.contains('newlab'))addLab(e.target,true)});
 document.addEventListener('keydown',e=>{
   const t=e.target;
   if(t.classList.contains('rn')){if(e.key==='Enter')t.blur();if(e.key==='Escape'){t.value=S.cols.find(c=>c.id===U.renaming)?.name||t.value;t.blur()}return}
-  if(t.classList.contains('newlab')&&e.key==='Enter'){e.preventDefault();addLab(t);return}
   if(t.classList.contains('note')&&(e.key==='Enter'||e.key===' ')){e.preventDefault();openCard(t.dataset.id);return}
   if(e.key==='Escape'&&U.bell){U.bell=false;render();$('#abtn').focus()}
   if(e.key==='Escape'&&U.menu){U.menu=null;renderBoard()}
@@ -943,7 +979,7 @@ async function pull(){
   const bad=res.find(r=>r.error);if(bad){gate(`Couldn't load the board: ${bad.error.message}`,false,true);return false}
   if(dirty||syncing){pullWanted=true;return true}// local edits still on their way: load again after
   const[m,lb,l,c,lv,cm]=res.map(r=>r.data),ts=x=>x?Date.parse(x):null;
-  S.people=m.sort((a,b)=>a.created_at.localeCompare(b.created_at)).map(x=>({id:x.id,name:x.name,email:x.email,color:x.color,owner:x.is_owner}));
+  S.people=m.sort((a,b)=>a.created_at.localeCompare(b.created_at)).map(x=>({id:x.id,name:x.name,email:x.email,color:x.color,owner:x.is_owner,avatar:x.avatar||''}));
   S.labels=lb.map(x=>({id:x.id,name:x.name,color:x.color}));
   S.cards=Object.fromEntries(c.map(x=>[x.id,{id:x.id,title:x.title,desc:x.descr,due:x.due||'',progress:x.progress,color:x.color,labels:x.labels||[],people:x.people||[],comments:[],
     made:ts(x.created_at),by:x.created_by,pos:x.pos,doneAt:ts(x.done_at),archived:x.archived,act:x.act,actBy:x.act_by,actAt:ts(x.act_at)}]));
@@ -976,6 +1012,7 @@ async function boot(){
   if(!who?.id)return gate(`${who?.email||'This account'} isn't on the PINPIN team yet. Ask the owner to add you.`,false,true);
   WHO=who;OWNER=!!who.owner;S.me=who.id;
   if(!await pull())return;
+  if(!per(S.me)?.avatar)setTimeout(()=>openAv(true),400);// first visit: pick a pixel look
   const ch=sb.channel('pinpin');for(const t of Object.values(TBL))ch.on('postgres_changes',{event:'*',schema:'public',table:t},schedulePull);ch.subscribe();
   $('#gate').hidden=true;
 }

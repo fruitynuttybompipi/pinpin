@@ -2,11 +2,14 @@
 
 A pixel-art corkboard kanban board for the DC team. Tasks are sticky notes held up with pixel push pins.
 
-- Lists you drag notes between (on a phone: hold a note, then drag), with due dates, labels, person in charge, progress and comments
+- Lists (Ideas, To do, Doing, Review, Done by default) you drag notes between (on a phone: hold a note, then drag), with due dates, labels, person in charge, progress and comments
 - Late, due-soon (3 days) and Urgent notes get rings, badges and a little shake
 - Calendar view with leave and Selangor public holidays
 - On leave tab: AL / MC, half days, working-day counts, reminders the working day before
-- Copy button: a ready-to-paste **DC Weekly Update** for chat
+- Copy button: a ready-to-paste **DC Weekly Update** for chat (To do, Doing, Review, Done, then leave)
+- Pixel avatars: everyone picks one on their first visit (body, skin, hair, hair colour, face, shirt) and can change it in Settings. They also show on the Content Calendar, which loads `avatar.js` from this site.
+- Labels are made in Settings; notes pick from them
+- Deleting a list or clearing the board asks for the owner PIN (only its SHA-256 is in the code; it stops slips, not a determined person)
 - Alerts (bell): leave applications and teammates on leave (3 days before, the day before, on the day), notes due within 3 days and on the day, overdue every 3 days, Doing/Review notes idle 7+ days, being put in charge, comments on your notes, your notes moved to Done, lists over their limit, and a Monday reminder to send the DC Weekly Update
 - Content Calendar button (bottom right) links to the team content calendar
 - Board pets: Oreo the naughty cat and Kaya the lazy corgi wander along the bottom now and then; tap to pet them (Settings to turn off)

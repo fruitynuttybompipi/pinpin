@@ -11,7 +11,9 @@ export function createClient() {
     insert: rows => { for (const r of rows) db[t].push({ created_at: new Date().toISOString(), author_name: window.__who.name, ...r }); return ok(null); },
     delete: () => ({ in: (k, ids) => { db[t] = db[t].filter(x => !ids.includes(x.id)); return ok(null); } }),
   });
-  return { from, rpc: () => ok(window.__who),
+  const rpc = (n, args) => { if (n !== 'pp_set_avatar') return ok(window.__who);
+    const m = db.pp_members.find(x => x.id === window.__who.id); if (m) m.avatar = args.a; return ok(null); };
+  return { from, rpc,
     auth: { getSession: () => ok({ session: window.__who ? {} : null }), onAuthStateChange() {}, signInWithOAuth() {}, signOut: () => Promise.resolve() },
     channel: () => ({ on() { return this; }, subscribe() { return this; } }) };
 }

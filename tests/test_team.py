@@ -32,6 +32,13 @@ with sync_playwright() as p:
     pg = page(b, {"id": O, "email": "cc@dcstudio.my", "owner": True, "name": "CC"})
     assert pg.locator("#gate").is_hidden(), pg.locator("#gmsg").inner_text()
     assert pg.locator(".col").count() == 3, "lists loaded"
+    # first visit: pick a pixel avatar, saved through pp_set_avatar
+    assert pg.locator("#avD[open]").count() == 1, "avatar picker on first visit"
+    pg.locator("#avD [data-k=g][data-v=f]").click(); pg.locator("#avD [data-k=face][data-v='2']").click()
+    pg.locator("#avD [data-act=avsave]").click(); pg.wait_for_timeout(200)
+    av = pg.evaluate("window.__db.pp_members[0].avatar")
+    assert av and av.startswith("f.") and av.split(".")[4] == "2", av
+    assert pg.locator(".ava.pix").count() >= 0 and pg.locator("#avD[open]").count() == 0, "picker closed"
     pg.locator(".col").nth(0).locator("[data-act=add]").click()
     pg.keyboard.type("Team note")
     pg.locator("#dlg [data-act=pin]").click(); pg.locator("#dlg [data-act=pin]").click()
@@ -78,6 +85,7 @@ with sync_playwright() as p:
     db["pp_cards"] = [{**base, "id": "00000000-0000-4000-8000-0000000000c1", "list_id": L[0], "title": "Shoot reels", "people": [A], "done_at": None, "act": "added this", "act_by": "CC", "act_at": now},
                       {**base, "id": "00000000-0000-4000-8000-0000000000c2", "list_id": L[2], "title": "Post banner", "people": [A], "done_at": now, "act": "moved this to Done", "act_by": "CC", "act_at": now}]
     pg = page(b, {"id": A, "email": "sebas@dcstudio.my", "owner": False, "name": "Sebas"})
+    pg.locator("#avD [data-act=close]").click()  # "Later"
     pg.locator("#abtn").click(); al = pg.locator(".alist").inner_text()
     assert 'CC put you in charge of "Shoot reels"' in al and 'CC moved "Post banner" to Done' in al, al
     assert "Weekly Update" not in al, "Monday nudge is owner-only"

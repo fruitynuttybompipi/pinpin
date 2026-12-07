@@ -52,6 +52,11 @@ do $$ begin insert into pp_lists (name, pos) values ('Review', 3); raise notice 
   exception when insufficient_privilege then raise notice 'ok: blocked'; end $$;
 with u as (update pp_lists set name='Reviewing' where name='Doing' returning 1) select count(*) as list_renames from u;
 with d as (delete from pp_lists where name='Doing' returning 1) select count(*) as list_deletes from d;
+\echo Christine sets her own avatar (ok), then a bad code (expect blocked):
+select pp_set_avatar('f.1.2.0.3.1');
+select name, avatar from pp_members where avatar is not null;
+do $$ begin perform pp_set_avatar('<svg>'); raise notice 'FAIL: allowed';
+  exception when check_violation then raise notice 'ok: blocked'; end $$;
 \echo Christine adds a person (expect blocked):
 do $$ begin insert into pp_members (name, email) values ('Friend','f@dcstudio.my'); raise notice 'FAIL: allowed';
   exception when insufficient_privilege then raise notice 'ok: blocked'; end $$;

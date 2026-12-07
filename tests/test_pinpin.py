@@ -56,8 +56,11 @@ with sync_playwright() as p:
     pg.wait_for_timeout(900)
     pg.locator(".note", has_text="Test note").click()
     assert pg.locator("#dlg[open]").count() == 1, "editor open"
-    pg.locator("#dlg .newlab").fill("Brand A")
-    pg.locator("#dlg .newlab").press("Enter")
+    assert pg.locator("#dlg .newlab").count() == 0, "labels are made in settings only"
+    pg.locator("#dlg [data-act=settings]").click()
+    pg.locator('#set .sadd[data-kind=lab] input').fill("Brand A"); pg.locator('#set .sadd[data-kind=lab] button').click()
+    pg.locator("#set [data-act=close]").first.click(); pg.wait_for_timeout(200)
+    pg.locator("#dlg .chip", has_text="Brand A").click()
     pg.locator("#dlg .cform input").fill("Looks good")
     pg.locator("#dlg .cform input").press("Enter")
     pg.locator("#edue").fill(__import__("datetime").date.today().isoformat())
@@ -65,12 +68,10 @@ with sync_playwright() as p:
     pg.locator("#epr").evaluate("e=>{e.value=35;e.dispatchEvent(new Event('input',{bubbles:true}))}")
     assert pg.locator("#prv").inner_text() == "35%", "progress slider"
     pg.screenshot(path="shot_editor.png")
-    pg.locator("#dlg .newlab").fill("Brand B")  # typed, then closed without Enter: still added
     pg.locator("#dlg [data-act=close]").last.click()
     n = pg.locator(".note", has_text="Test note")
     pg.wait_for_timeout(300)  # dialog close event re-renders async
     assert n.locator(".lab", has_text="Brand A").count() == 1, "label shown"
-    assert n.locator(".lab", has_text="Brand B").count() == 1, "label added on leaving the box"
     assert n.locator(".due").count() == 1, "due shown"
     assert "35%" in n.locator(".progrow").inner_text(), "progress on card"
 
@@ -79,6 +80,7 @@ with sync_playwright() as p:
     txt = pg.evaluate("window.__copied")
     assert "*DONE*" in txt and "PIC: Me" in txt and "35%" in txt and "Test note" in txt, txt
     assert "*IDEAS*" not in txt and "▓" not in txt, txt
+    assert txt.index("*TO DO*") < txt.index("*DOING*") < txt.index("*REVIEW* (0)") < txt.index("*DONE*"), "stages in order, empty Review listed"
     print(txt)
 
     # filter by the new label

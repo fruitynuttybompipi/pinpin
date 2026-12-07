@@ -25,6 +25,13 @@ create table if not exists public.pp_members (
   created_at timestamptz not null default now()
 );
 create unique index if not exists pp_members_email_idx on public.pp_members (lower(email));
+-- pixel avatar code (avatar.js), each person sets their own through pp_set_avatar
+alter table public.pp_members add column if not exists avatar text;
+do $$ begin
+  if not exists (select 1 from pg_constraint where conname = 'pp_members_avatar_check') then
+    alter table public.pp_members add constraint pp_members_avatar_check check (avatar is null or avatar ~ '^[mf](\.[0-9]{1,2}){5}$');
+  end if;
+end $$;
 
 create table if not exists public.pp_lists (
   id uuid primary key default gen_random_uuid(),
@@ -96,6 +103,12 @@ language sql stable security definer set search_path = public as $$
   select m.id from public.pp_members m
   where lower(m.email) = public.pp_email()
     and split_part(public.pp_email(), '@', 2) = (select lower(email_domain) from private.app_config where id = 1);
+$$;
+
+-- members can't edit people, but anyone on the team may set their own avatar
+create or replace function public.pp_set_avatar(a text) returns void
+language sql volatile security definer set search_path = public as $$
+  update public.pp_members set avatar = a where id = public.pp_me();
 $$;
 
 create or replace function public.pp_is_owner() returns boolean
@@ -242,8 +255,8 @@ grant usage on schema public to authenticated;
 grant select, insert, update, delete on public.pp_members, public.pp_lists, public.pp_labels, public.pp_cards, public.pp_comments, public.pp_leave to authenticated;
 -- the daily GitHub backup (pinpin-data repo) reads every table with the Supabase secret key
 grant select on public.pp_members, public.pp_lists, public.pp_labels, public.pp_cards, public.pp_comments, public.pp_leave to service_role;
-revoke execute on function public.pp_me(), public.pp_is_owner(), public.pp_whoami() from public, anon;
-grant execute on function public.pp_email(), public.pp_me(), public.pp_is_owner(), public.pp_whoami() to authenticated;
+revoke execute on function public.pp_me(), public.pp_is_owner(), public.pp_whoami(), public.pp_set_avatar(text) from public, anon;
+grant execute on function public.pp_email(), public.pp_me(), public.pp_is_owner(), public.pp_whoami(), public.pp_set_avatar(text) to authenticated;
 
 -- ---------- Live updates ----------
 do $$ declare t text; begin
