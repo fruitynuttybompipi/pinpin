@@ -12,6 +12,7 @@ with sync_playwright() as p:
     ctx = b.new_context(**p.devices["iPhone 13"]) if engine == "webkit" else b.new_context(viewport={"width": 390, "height": 844}, has_touch=True, is_mobile=True, device_scale_factor=2)
     pg = ctx.new_page()
     pg.on("pageerror", lambda e: errors.append(str(e)))
+    pg.add_init_script("window.PP_LOCAL=true")  # these tests cover the single-device board
     pg.goto(url); pg.wait_for_timeout(700)
     assert pg.evaluate("document.documentElement.scrollWidth") <= 390, "page wider than phone"
     assert pg.locator("#jump button").count() == 5, "list switcher"

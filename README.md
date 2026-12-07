@@ -1,22 +1,45 @@
 # PINPIN
 
-A pixel-art corkboard kanban board. Tasks are sticky notes held up with pixel push pins.
+A pixel-art corkboard kanban board for the DC team. Tasks are sticky notes held up with pixel push pins.
 
-- Board with lists you can drag notes between (on a phone: hold a note, then drag)
-- Due dates, a calendar view, labels, people, comments and filters
-- 8-bit sound effects (can be muted)
-- Works on phones: one list per screen, with tabs to jump between lists
+- Lists you drag notes between (on a phone: hold a note, then drag), with due dates, labels, person in charge, progress and comments
+- Late, due-soon (3 days) and Urgent notes get rings, badges and a little shake
+- Calendar view with leave and Selangor public holidays
+- On leave tab: AL / MC, half days, working-day counts, reminders the working day before
+- Copy button: a ready-to-paste **DC Weekly Update** for chat
+- Done keeps at most 20 notes: the 10 oldest are archived when it passes 20, and notes done 3+ weeks ago are archived. See them with **Filter > Archived**.
 
-Data is saved in your browser only (localStorage). Use Settings → Copy backup to keep a copy.
+## Team mode (Google sign-in, company accounts only)
 
-## Run
+PINPIN saves to the same Supabase project as the content calendar, in its own `pp_` tables.
 
-Open `index.html` in a browser, or turn on GitHub Pages for this repo (Settings → Pages → Deploy from branch → `main` / root).
+**Who sees what** (enforced by the database, not just the screen):
+- **Owner:** everything.
+- **Team members:** only notes they created or are tagged on as person in charge. A note tagged to two or three people is shared by those people. Comments follow their note.
+- **Everyone:** lists, labels, people, leave and holidays. Leave day totals: owner sees all, members see their own.
+- Members can add notes, edit notes they can see, tag people, delete notes they created, add labels, and add or rename lists.
+  Only the owner manages people, edits or deletes labels, and deletes lists. A member can't take themselves off a note someone else made.
+
+### Set up
+1. **Database:** open Supabase > SQL Editor > New query, paste all of `schema.sql`, and click **Run**.
+   It reads your company email domain from the calendar's settings and makes the calendar's owner the PINPIN owner.
+   Safe to run again after updates.
+2. **Sign-in address:** Supabase > Authentication > URL Configuration > Redirect URLs: make sure
+   `https://fruitynuttybompipi.github.io/pinpin/**` is covered (add it, unless `https://fruitynuttybompipi.github.io/**` is already there).
+   Google sign-in itself needs no change: it's the calendar's, and its consent screen is Internal (company accounts only).
+3. **GitHub Pages:** repo Settings > Pages > Deploy from a branch > `main` / `(root)`.
+4. **Team:** open the site, sign in, then Settings (⋯) > People: add each person with their company email. Only people listed can sign in.
+5. **Old board (optional):** on the old single-device board, Settings > Copy backup. On the team board, Settings > paste it > **Add backup to team board**.
+
+`config.js` holds the Supabase project URL and publishable key (safe in a public site). Empty it to run the board on one device with no sign-in.
 
 ## Tests
 
 ```
 pip install playwright && playwright install chromium
-python3 tests/test_pinpin.py index.html
-python3 tests/test_phone.py index.html
+python3 tests/test_pinpin.py index.html    # single-device board
+python3 tests/test_phone.py index.html     # phone layout
+python3 tests/test_archive.py index.html   # Done auto-archive
+python3 tests/test_team.py index.html      # team mode against a fake Supabase
 ```
+Database rules (Postgres 16): load `tests/db/stub.sql`, then `schema.sql`, then run `tests/db/rls_test.sql` and `tests/db/arch_test.sql` with psql.

@@ -1,0 +1,87 @@
+# Team mode against a fake Supabase: sign-in gate, loading, and that edits reach the database.
+import sys, json, pathlib
+from playwright.sync_api import sync_playwright
+
+url = pathlib.Path(sys.argv[1]).resolve().as_uri()
+fake = (pathlib.Path(__file__).parent / "fake_supabase.js").read_text()
+O, A = "00000000-0000-4000-8000-00000000000a", "00000000-0000-4000-8000-00000000000b"
+L = ["00000000-0000-4000-8000-0000000000%02d" % i for i in (1, 2, 3)]
+db = {"pp_members": [{"id": O, "name": "CC", "email": "cc@dcstudio.my", "color": "#4dabf7", "is_owner": True, "created_at": "2026-01-01T00:00:00Z"}],
+      "pp_labels": [], "pp_lists": [{"id": L[0], "name": "To do", "pos": 0, "is_done": False, "wip_limit": 0},
+      {"id": L[1], "name": "Doing", "pos": 1, "is_done": False, "wip_limit": 0}, {"id": L[2], "name": "Done", "pos": 2, "is_done": True, "wip_limit": 0}],
+      "pp_cards": [], "pp_leave": [], "pp_comments": []}
+errors = []
+
+def page(p, who):
+    pg = p.new_page(viewport={"width": 1300, "height": 900})
+    pg.on("pageerror", lambda e: errors.append(str(e)))
+    pg.route("https://esm.sh/**", lambda r: r.fulfill(body=fake, content_type="application/javascript", headers={"access-control-allow-origin": "*"}))
+    pg.add_init_script(f"window.__db={json.dumps(db)};window.__who={json.dumps(who)};window.__log=[]")
+    pg.add_init_script("navigator.clipboard.writeText=t=>{window.__copied=t;return Promise.resolve()}")
+    pg.goto(url); pg.wait_for_timeout(700)
+    return pg
+
+with sync_playwright() as p:
+    b = p.chromium.launch()
+    # not on the team: stays at the gate
+    pg = page(b, {"id": None, "email": "stranger@dcstudio.my", "owner": False})
+    assert not pg.locator("#gate").is_hidden() and "isn't on the PINPIN team" in pg.locator("#gmsg").inner_text()
+    pg.close()
+
+    # owner
+    pg = page(b, {"id": O, "email": "cc@dcstudio.my", "owner": True, "name": "CC"})
+    assert pg.locator("#gate").is_hidden(), pg.locator("#gmsg").inner_text()
+    assert pg.locator(".col").count() == 3, "lists loaded"
+    pg.locator(".col").nth(0).locator("[data-act=add]").click()
+    pg.keyboard.type("Team note")
+    pg.locator("#dlg [data-act=pin]").click(); pg.locator("#dlg [data-act=pin]").click()
+    pg.wait_for_timeout(900)
+    cards = pg.evaluate("window.__db.pp_cards")
+    assert len(cards) == 1 and cards[0]["title"] == "Team note" and cards[0]["list_id"] == L[0], cards
+    # add a teammate (needs a company email), tag them, comment, move to Done
+    pg.locator("#setbtn").click()
+    f = pg.locator(".sadd[data-kind=per]")
+    f.locator("input").first.fill("Sebas"); f.locator(".pe").fill("sebas@gmail.com"); f.locator(".btn").click()
+    assert pg.locator(".srow input[data-pn]").count() == 1, "outside email refused"
+    f.locator(".pe").fill("sebas@dcstudio.my"); f.locator(".btn").click()
+    pg.locator("#set [data-act=close]").first.click(); pg.wait_for_timeout(900)
+    mem = pg.evaluate("window.__db.pp_members")
+    assert any(m["email"] == "sebas@dcstudio.my" for m in mem), mem
+    pg.locator(".note", has_text="Team note").click()
+    pg.locator("#dlg [data-act=tper]", has_text="Sebas").click()
+    pg.locator("#dlg .cform input").fill("please check"); pg.locator("#dlg .cform input").press("Enter")
+    pg.locator("#ec").select_option(L[2]); pg.wait_for_timeout(200)
+    pg.locator("#dlg [data-act=close]").last.click(); pg.wait_for_timeout(900)
+    c = pg.evaluate("window.__db.pp_cards")[0]
+    sebas = [m["id"] for m in pg.evaluate("window.__db.pp_members") if m["name"] == "Sebas"][0]
+    assert c["list_id"] == L[2] and c["people"] == [sebas] and c["progress"] == 100, c
+    assert pg.evaluate("window.__db.pp_comments")[0]["body"] == "please check"
+    # leave for the teammate
+    pg.locator("[data-act=view][data-v=leave]").click()
+    pg.locator("#lp").select_option(sebas)
+    pg.locator("#lfrom").fill("2027-01-04"); pg.locator("#lto").fill("2027-01-05"); pg.locator("#lform .btn").click()
+    pg.wait_for_timeout(900)
+    lv = pg.evaluate("window.__db.pp_leave")
+    assert len(lv) == 1 and lv[0]["member"] == sebas and lv[0]["type"] == "AL", lv
+    # bin the note
+    pg.locator("[data-act=view][data-v=board]").click()
+    pg.locator(".note", has_text="Team note").click()
+    pg.locator("#dlg [data-act=delcard]").click(); pg.locator("#dlg [data-act=delcard]").click(); pg.wait_for_timeout(900)
+    assert pg.evaluate("window.__db.pp_cards") == [], "deleted"
+    pg.close()
+
+    # member: no people editing, no list deleting, only their own leave
+    db["pp_members"].append({"id": A, "name": "Sebas", "email": "sebas@dcstudio.my", "color": "#ff6b6b", "is_owner": False, "created_at": "2026-02-01T00:00:00Z"})
+    pg = page(b, {"id": A, "email": "sebas@dcstudio.my", "owner": False, "name": "Sebas"})
+    pg.locator("#setbtn").click()
+    assert pg.locator("#set input[data-pn]").count() == 0 and pg.locator("#set .sadd[data-kind=per]").count() == 0, "member can't edit people"
+    pg.locator("#set [data-act=close]").first.click()
+    pg.locator(".col").nth(0).locator("[data-act=cmenu]").click()
+    assert pg.locator("[data-act=delcol]").count() == 0, "member can't delete lists"
+    pg.locator("[data-act=view][data-v=leave]").click()
+    assert pg.locator("#lp option").count() == 1, "member applies only for self"
+    pg.screenshot(path="shot_team_member.png")
+    b.close()
+
+assert not errors, errors
+print("TEAM OK")

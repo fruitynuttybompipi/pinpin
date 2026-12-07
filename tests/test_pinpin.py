@@ -8,6 +8,7 @@ with sync_playwright() as p:
     b = p.chromium.launch()
     pg = b.new_page(viewport={"width": 1400, "height": 900})
     pg.on("pageerror", lambda e: errors.append(str(e)))
+    pg.add_init_script("window.PP_LOCAL=true")  # these tests cover the single-device board
     pg.add_init_script("navigator.clipboard.writeText=t=>{window.__copied=t;return Promise.resolve()}")
     pg.goto(url)
     pg.wait_for_timeout(800)
