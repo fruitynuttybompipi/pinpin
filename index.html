@@ -180,13 +180,19 @@ body.dragging,body.dragging *{cursor:grabbing!important}
 .mini{flex:none;min-height:30px;padding:3px 6px;text-align:left;font-size:14px;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--ink);background:var(--nc);border:2px solid var(--line);cursor:pointer}
 .mini.over{box-shadow:inset 6px 0 var(--red)}.mini.today{box-shadow:inset 6px 0 #ff922b}.mini.soon{box-shadow:inset 6px 0 #ffd43b}
 .mini.isdone{text-decoration:line-through;opacity:.7}
+.day.hol{background:#ffd6d6}.day.hol>b{color:#c1121f}
+.hn{font-size:13px;line-height:1.15;color:#c1121f;font-weight:600}
+.lvm{flex:none;padding:2px 5px;font-size:13px;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;border:2px dashed var(--line);color:var(--ink)}
+.lvm.AL{background:#cfeaff}.lvm.MC{background:#ffd9ea}
 .nod{margin:18px 0 0;color:var(--muted)}
 .agenda{display:none}
 @media(max-width:600px){
   .grid{gap:4px}.day{min-height:54px;padding:3px;gap:3px}.day b{font-size:10px}.dow{font-size:10px}
-  .mini{min-height:8px;height:8px;padding:0;font-size:0;border-width:1px}
+  .mini,.lvm{min-height:8px;height:8px;padding:0;font-size:0;border-width:1px}.day .hn{display:none}
   .agenda{display:block;margin-top:18px}
   .agenda h3{margin:16px 0 6px;font:12px "Press Start 2P",monospace;color:var(--on)}
+  .agenda .hn{display:block;margin-bottom:6px;font-size:16px}
+  .agenda .lvm{display:block;height:auto;min-height:36px;margin-bottom:6px;padding:6px 10px;font-size:16px;border-width:3px}
   .agenda .mini{display:block;width:100%;height:auto;min-height:44px;margin-bottom:6px;padding:8px 10px;font-size:16px;border-width:3px}
 }
 </style>
@@ -330,7 +336,7 @@ function normalize(s){
   if(!s.people.length)s.people.push({id:uid(),name:'Me',color:PAL[4]});
   if(!s.people.some(p=>p.id===s.me))s.me=s.people[0].id;
   const okd=d=>/^\d{4}-\d\d-\d\d$/.test(d);
-  s.leave=(Array.isArray(s.leave)?s.leave:[]).filter(l=>l&&okd(l.from)&&okd(l.to)&&l.to>=l.from&&(l.type==='AL'||l.type==='MC')).map(l=>({...l,id:String(l.id||uid()),reason:String(l.reason||'')}));
+  s.leave=(Array.isArray(s.leave)?s.leave:[]).filter(l=>l&&okd(l.from)&&okd(l.to)&&l.to>=l.from&&(l.type==='AL'||l.type==='MC')).map(l=>{const half=l.half==='AM'||l.half==='PM'?l.half:'';return{...l,half,to:half?l.from:l.to,id:String(l.id||uid()),reason:String(l.reason||'')}});
   s.sound=s.sound!==false;return s;
 }
 let S;try{S=JSON.parse(localStorage.getItem(KEY))}catch(e){}
@@ -338,7 +344,7 @@ S=valid(S)?normalize(S):seed();
 let tSave;
 function save(){clearTimeout(tSave);tSave=setTimeout(()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){toast("Couldn't save in this browser. Copy a backup from settings.")}},250)}
 
-const U={view:'board',q:'',fl:new Set(),fp:new Set(),fd:'',showF:false,isNew:false,tried:false,lf:{person:'',type:'AL',from:'',to:'',reason:''},justPinned:null,renaming:null,menu:null,ed:null,calM:today()};
+const U={view:'board',q:'',fl:new Set(),fp:new Set(),fd:'',showF:false,isNew:false,tried:false,lf:{person:'',type:'AL',half:'',from:'',to:'',reason:''},justPinned:null,renaming:null,menu:null,ed:null,calM:today()};
 U.calM.setDate(1);
 
 /* ---------- helpers ---------- */
@@ -410,14 +416,21 @@ function renderBoard(){
 function renderCal(){
   const y=U.calM.getFullYear(),mo=U.calM.getMonth(),start=(new Date(y,mo,1).getDay()+6)%7,days=new Date(y,mo+1,0).getDate(),by={};let nod=0;
   for(const c of S.cols)for(const id of c.cards){const k=S.cards[id];if(!k||!match(k))continue;if(!k.due){nod++;continue}(by[k.due]??=[]).push([k,c])}
-  const t=iso(today());let cells='';
+  const t=iso(today()),keys=[...Array(days)].map((_,i)=>`${y}-${pad(mo+1)}-${pad(i+1)}`);
+  // leave shows on its working days only
+  const lvOn=key=>S.leave.filter(l=>key>=l.from&&key<=l.to&&workday(pd(key))&&(!U.fp.size||U.fp.has(l.person)));
+  const mini=([k,c])=>`<button class="mini ${dueState(k,c.done)}${c.done?' isdone':''}" data-open="${esc(k.id)}" style="--nc:${esc(k.color)}" title="${esc(k.title)}">${esc(k.title)}</button>`;
+  const lvTag=l=>`<span class="lvm ${l.type}" title="${esc(pname(l.person))}: ${LT[l.type]}${l.half?' (half day '+l.half+')':''}">${esc(pname(l.person))} · ${l.type}${l.half?' ½':''}</span>`;
+  const holTag=key=>HOL[key]?`<span class="hn">${esc(HOL[key])}</span>`:'';
+  let cells='';
   for(let i=0;i<Math.ceil((start+days)/7)*7;i++){const d=i-start+1;if(d<1||d>days){cells+='<div class="day out" aria-hidden="true"></div>';continue}
-    const key=`${y}-${pad(mo+1)}-${pad(d)}`;
-    cells+=`<div class="day${key===t?' tod':''}"><b>${d}</b>${(by[key]||[]).map(([k,c])=>`<button class="mini ${dueState(k,c.done)}${c.done?' isdone':''}" data-open="${esc(k.id)}" style="--nc:${esc(k.color)}" title="${esc(k.title)}">${esc(k.title)}</button>`).join('')}</div>`}
+    const key=keys[d-1];
+    cells+=`<div class="day${key===t?' tod':''}${HOL[key]?' hol':''}"><b>${d}</b>${holTag(key)}${lvOn(key).map(lvTag).join('')}${(by[key]||[]).map(mini).join('')}</div>`}
+  const agenda=keys.filter(k=>HOL[k]||by[k]||lvOn(k).length).map(k=>`<h3>${['SUN','MON','TUE','WED','THU','FRI','SAT'][pd(k).getDay()]} ${pd(k).getDate()}${k===t?' · TODAY':''}</h3>${holTag(k)}${lvOn(k).map(lvTag).join('')}${(by[k]||[]).map(mini).join('')}`).join('');
   $('#cal').innerHTML=`<div class="calhead"><button class="btn ghosty" data-act="mon" data-d="-1" aria-label="Previous month">&lt;</button><h2>${MONTH[mo]} ${y}</h2><button class="btn ghosty" data-act="mon" data-d="1" aria-label="Next month">&gt;</button><button class="btn ghosty" data-act="mon" data-d="0">Today</button></div>
 <div class="grid">${['MO','TU','WE','TH','FR','SA','SU'].map(d=>`<div class="dow">${d}</div>`).join('')}${cells}</div>
-<p class="nod">${nod?`${nod} shown note${nod>1?'s have':' has'} no date yet. Open ${nod>1?'them':'it'} on the board to set one.`:'Every shown note has a date.'}</p>
-<div class="agenda">${Object.keys(by).filter(k=>k.startsWith(`${y}-${pad(mo+1)}-`)).sort().map(k=>`<h3>${['SUN','MON','TUE','WED','THU','FRI','SAT'][pd(k).getDay()]} ${pd(k).getDate()}${k===t?' · TODAY':''}</h3>${by[k].map(([x,c])=>`<button class="mini ${dueState(x,c.done)}${c.done?' isdone':''}" data-open="${esc(x.id)}" style="--nc:${esc(x.color)}">${esc(x.title)}</button>`).join('')}`).join('')||'<p class="nod">No dated notes this month.</p>'}</div>`}
+<p class="nod">${nod?`${nod} shown note${nod>1?'s have':' has'} no date yet. Open ${nod>1?'them':'it'} on the board to set one.`:'Every shown note has a date.'} Red days are Selangor public holidays.</p>
+<div class="agenda">${agenda||'<p class="nod">Nothing on this month.</p>'}</div>`}
 // phone: highlight the list currently snapped into view
 function syncJump(){const k=board.children,step=(k[1]?.offsetLeft-k[0]?.offsetLeft)||1,i=Math.round(board.scrollLeft/step);
   $$('#jump button').forEach((b,j)=>{b.classList.toggle('on',j===i);if(j===i&&b.offsetParent)b.scrollIntoView({block:'nearest',inline:'nearest'})})}
@@ -435,25 +448,36 @@ function report(){
       const due=k.due?` · Due: ${day(k.due)}${st&&st!=='ok'?` (${dueText(k,st).toLowerCase()})`:''}`:'',labs=k.labels.map(lab).filter(Boolean).map(l=>l.name).join(', ');
       out.push(`${i+1}. ${flag}${k.title}`,`   ${k.progress}% · PIC: ${who}${due}${labs?' · '+labs:''}`)})}
   const tt=iso(t),lv=S.leave.filter(l=>l.to>=tt&&(!U.fp.size||U.fp.has(l.person))).sort((a,b)=>a.from.localeCompare(b.from));
-  if(lv.length){out.push('',`*ON LEAVE* (${lv.length})`);lv.forEach((l,i)=>{const n=wdays(l.from,l.to);out.push(`${i+1}. ${pname(l.person)} · ${l.type} · ${lrange(l)} (${n} day${n>1?'s':''})${l.from<=tt?' · on leave now':''}`)})}
+  if(lv.length){out.push('',`*ON LEAVE* (${lv.length})`);lv.forEach((l,i)=>{out.push(`${i+1}. ${pname(l.person)} · ${l.type} · ${lrange(l)} (${dtxt(ldays(l))})${l.from<=tt?' · on leave now':''}`)})}
   if(!all.length&&!lv.length)return'';
   return [`📌 *DC Weekly Update* · ${DOW[t.getDay()]} ${t.getDate()} ${MONTH[t.getMonth()]} ${t.getFullYear()}${nFilters()?' (filtered)':''}`,...out].join('\n')}
 /* ---------- on leave ---------- */
 const LT={AL:'Annual leave',MC:'Medical leave'};
-// working days (Mon-Fri) from a to b inclusive. shortcut: public holidays still count, add a holiday list if needed
-const wdays=(a,b)=>{let n=0;for(const d=pd(a),e=pd(b);d<=e;d.setDate(d.getDate()+1))if(d.getDay()%6)n++;return n};
+// Selangor public holidays (federal + state). Sources: FMM 2027 schedule (PM's Dept), Selangor state announcements.
+// shortcut: hard-coded Sep 2026 to Dec 2027; Islamic dates may shift after moon sighting; add 2028 when it's gazetted
+const HOL={'2026-09-01':'Selangor Sukma holiday','2026-09-16':'Malaysia Day','2026-10-26':"Sultan's Silver Jubilee (replacement)",'2026-11-08':'Deepavali','2026-11-09':'Deepavali (replacement)',
+  '2026-12-11':"Sultan of Selangor's Birthday",'2026-12-25':'Christmas Day',
+  '2027-01-01':"New Year's Day",'2027-01-22':'Thaipusam','2027-02-06':'Chinese New Year','2027-02-07':'Chinese New Year (day 2)','2027-02-08':'Chinese New Year (replacement)',
+  '2027-02-24':'Nuzul Al-Quran','2027-03-10':'Hari Raya Aidilfitri','2027-03-11':'Hari Raya Aidilfitri (day 2)','2027-05-01':'Labour Day','2027-05-17':'Hari Raya Haji',
+  '2027-05-20':'Wesak Day','2027-06-06':'Awal Muharram','2027-06-07':"Agong's Birthday",'2027-06-08':'Awal Muharram (replacement)','2027-08-15':'Maulidur Rasul',
+  '2027-08-16':'Maulidur Rasul (replacement)','2027-08-31':'National Day','2027-09-16':'Malaysia Day','2027-10-28':'Deepavali','2027-12-11':"Sultan of Selangor's Birthday",'2027-12-25':'Christmas Day'};
+const workday=d=>d.getDay()%6&&!HOL[iso(d)];
+// working days from a to b inclusive: skips weekends and Selangor holidays
+const wdays=(a,b)=>{let n=0;for(const d=pd(a),e=pd(b);d<=e;d.setDate(d.getDate()+1))if(workday(d))n++;return n};
+const ldays=l=>l.half?(wdays(l.from,l.from)?.5:0):wdays(l.from,l.to);
+const dtxt=n=>`${n} day${n>1?'s':''}`;
 const pname=id=>per(id)?.name||'Removed person';
-const lrange=l=>day(l.from)+(l.to!==l.from?' – '+day(l.to):'');
-const taken=(pid,y)=>S.leave.filter(l=>l.person===pid&&l.from.startsWith(y)).reduce((o,l)=>(o[l.type]+=wdays(l.from,l.to),o),{AL:0,MC:0});
-const nextWork=()=>{const d=today();do d.setDate(d.getDate()+1);while(!(d.getDay()%6));return iso(d)};
+const lrange=l=>day(l.from)+(l.half?` · ${l.half} half day`:l.to!==l.from?' – '+day(l.to):'');
+const taken=(pid,y)=>S.leave.filter(l=>l.person===pid&&l.from.startsWith(y)).reduce((o,l)=>(o[l.type]+=ldays(l),o),{AL:0,MC:0});
+const nextWork=()=>{const d=today();do d.setDate(d.getDate()+1);while(!workday(d));return iso(d)};
 // remind on the working day before leave starts (Friday covers Monday), and while it's running
 function remindList(){const t=iso(today()),nw=nextWork();return S.leave.filter(l=>(l.from>t&&l.from<=nw)||(l.from<=t&&l.to>=t)).sort((a,b)=>a.from.localeCompare(b.from))}
 function renderRemind(){const t=iso(today()),r=remindList(),e=$('#remind');
   e.hidden=!r.length;$('#lvn').textContent=r.length||'';
-  e.innerHTML=r.map(l=>{const n=wdays(l.from,l.to),soon=l.from>t;return `<p>${ICON.clock}<span>${soon?'Reminder: ':''}<b>${esc(pname(l.person))}</b> is on ${l.type} ${soon?(l.from===plus(1)?'tomorrow':day(l.from)):'today'} · ${esc(lrange(l))} (${n} day${n>1?'s':''})</span></p>`}).join('')}
-function lvItem(l){const t=iso(today()),n=wdays(l.from,l.to),now=l.from<=t&&l.to>=t,soon=!now&&l.from>t&&l.from<=nextWork(),p=per(l.person);
+  e.innerHTML=r.map(l=>{const n=ldays(l),soon=l.from>t;return `<p>${ICON.clock}<span>${soon?'Reminder: ':''}<b>${esc(pname(l.person))}</b> is on ${l.type} ${soon?(l.from===plus(1)?'tomorrow':day(l.from)):'today'} · ${esc(lrange(l))} (${dtxt(n)})</span></p>`}).join('')}
+function lvItem(l){const t=iso(today()),n=ldays(l),now=l.from<=t&&l.to>=t,soon=!now&&l.from>t&&l.from<=nextWork(),p=per(l.person);
   const when=l.to<t?'':now?'On leave now':soon?(l.from===plus(1)?'Tomorrow':'Starts '+DOW[pd(l.from).getDay()]):`In ${Math.round((pd(l.from)-today())/864e5)} days`;
-  return `<li class="lv${now?' now':soon?' soon':''}">${p?avaHTML(p):''}<b>${esc(pname(l.person))}</b><span class="lt ${l.type}">${l.type}</span><span>${esc(lrange(l))} · ${n} day${n>1?'s':''}${l.reason?' · '+esc(l.reason):''}</span>${when?`<span class="when">${when}</span>`:''}<button class="btn ghosty sm" data-act="dellv" data-id="${esc(l.id)}" aria-label="Remove this leave">X</button></li>`}
+  return `<li class="lv${now?' now':soon?' soon':''}">${p?avaHTML(p):''}<b>${esc(pname(l.person))}</b><span class="lt ${l.type}">${l.type}</span><span>${esc(lrange(l))} · ${dtxt(n)}${l.reason?' · '+esc(l.reason):''}</span>${when?`<span class="when">${when}</span>`:''}<button class="btn ghosty sm" data-act="dellv" data-id="${esc(l.id)}" aria-label="Remove this leave">X</button></li>`}
 function renderLeave(){
   const F=U.lf,t=iso(today()),y=String(today().getFullYear());if(!per(F.person))F.person=S.me;
   const cur=S.leave.filter(l=>l.to>=t).sort((a,b)=>a.from.localeCompare(b.from)),past=S.leave.filter(l=>l.to<t).sort((a,b)=>b.from.localeCompare(a.from));
@@ -463,7 +487,8 @@ function renderLeave(){
 <label class="lbl" for="lp">Who</label><select id="lp" data-l="person">${S.people.map(p=>`<option value="${esc(p.id)}"${p.id===F.person?' selected':''}>${esc(p.name)}</option>`).join('')}</select>
 <button type="button" class="linkish" data-act="settings">Not listed? Add people in settings</button>
 <span class="lbl">Type</span><div class="seg" role="radiogroup" aria-label="Leave type">${['AL','MC'].map(x=>`<button type="button" role="radio" aria-checked="${F.type===x}" class="${F.type===x?'on':''}" data-act="ltype" data-t="${x}">${x}<small>${LT[x]}</small></button>`).join('')}</div>
-<div class="row"><div><label class="lbl" for="lfrom">From</label><input id="lfrom" type="date" data-l="from" value="${esc(F.from)}"></div><div><label class="lbl" for="lto">To</label><input id="lto" type="date" data-l="to" min="${esc(F.from)}" value="${esc(F.to)}"></div></div>
+<span class="lbl">Length</span><div class="seg" role="radiogroup" aria-label="Leave length">${[['','Full day(s)'],['AM','Half day AM'],['PM','Half day PM']].map(([v,n])=>`<button type="button" role="radio" aria-checked="${F.half===v}" class="${F.half===v?'on':''}" data-act="lhalf" data-h="${v}"><small>${n}</small></button>`).join('')}</div>
+<div class="row"><div><label class="lbl" for="lfrom">${F.half?'Date':'From'}</label><input id="lfrom" type="date" data-l="from" value="${esc(F.from)}"></div><div${F.half?' hidden':''}><label class="lbl" for="lto">To</label><input id="lto" type="date" data-l="to" min="${esc(F.from)}" value="${esc(F.to)}"></div></div>
 <p class="ldays" id="ldays" aria-live="polite"></p>
 <label class="lbl" for="lr">Reason (optional)</label><input id="lr" data-l="reason" value="${esc(F.reason)}" placeholder="e.g. family trip">
 <button class="btn">Apply leave</button></form>
@@ -471,9 +496,9 @@ function renderLeave(){
 <h2 class="lh">Days taken in ${y}</h2>${rows.length?`<div class="scroll"><table class="tot"><thead><tr><th>Person</th><th class="n">AL</th><th class="n">MC</th><th class="n">Total</th></tr></thead><tbody>${rows.map(([p,o])=>`<tr><td>${esc(p.name)}</td><td class="n">${o.AL}</td><td class="n">${o.MC}</td><td class="n"><b>${o.AL+o.MC}</b></td></tr>`).join('')}</tbody></table></div>`:'<p class="nope">No leave taken yet this year.</p>'}
 ${past.length?`<details><summary>Past leave (${past.length})</summary><ul class="lvl">${past.map(lvItem).join('')}</ul></details>`:''}</div></div>`;
   updLeaveDays()}
-function updLeaveDays(){const F=U.lf,e=$('#ldays');if(!e)return;const y=String(today().getFullYear()),tk=taken(F.person,y),n=F.from&&F.to&&F.to>=F.from?wdays(F.from,F.to):null;
+function updLeaveDays(){const F=U.lf,e=$('#ldays');if(!e)return;const y=String(today().getFullYear()),tk=taken(F.person,y),n=F.from&&F.to&&F.to>=F.from?ldays(F):null;
   e.classList.toggle('bad',n===0);
-  e.innerHTML=(n===null?'Pick the dates':n===0?'Those days are all weekend':`= ${n} working day${n>1?'s':''}`)+`<br><small>${esc(pname(F.person))} so far in ${y}: ${tk.AL} AL · ${tk.MC} MC</small>`}
+  e.innerHTML=(n===null?'Pick the dates':n===0?'No working days: weekend or public holiday':`= ${n} working day${n>1?'s':''}`)+`<br><small>${esc(pname(F.person))} so far in ${y}: ${tk.AL} AL · ${tk.MC} MC</small>`}
 const renderView=()=>U.view==='board'?renderBoard():U.view==='cal'?renderCal():renderLeave();
 let tView;const laterView=()=>{clearTimeout(tView);tView=setTimeout(renderView,150)};
 function renderFilters(){
@@ -549,6 +574,7 @@ document.addEventListener('click',e=>{
   switch(a){
     case'view':U.view=b.dataset.v;render();break;
     case'ltype':U.lf.type=b.dataset.t;renderLeave();break;
+    case'lhalf':U.lf.half=b.dataset.h;if(U.lf.half)U.lf.to=U.lf.from;renderLeave();break;
     case'dellv':if(!armed(b,'Sure?'))break;S.leave=S.leave.filter(l=>l.id!==id);sfx('del');save();render();break;
     case'jump':board.children[+b.dataset.i]?.scrollIntoView({behavior:'smooth',inline:'center',block:'nearest'});break;
     case'filt':U.showF=!U.showF;render();if(U.showF)$('#q').focus();break;
@@ -596,7 +622,7 @@ document.addEventListener('click',e=>{
 document.addEventListener('input',e=>{
   const t=e.target,k=S.cards[U.ed];
   if(t.dataset.l){const F=U.lf;F[t.dataset.l]=t.value;
-    if(t.dataset.l==='from'){const to=$('#lto');to.min=F.from;if(!F.to||F.to<F.from)to.value=F.to=F.from}
+    if(t.dataset.l==='from'){const to=$('#lto');to.min=F.from;if(F.half||!F.to||F.to<F.from)to.value=F.to=F.from}
     updLeaveDays();return}
   if(t.id==='q'){U.q=t.value;$('#fn').textContent=nFilters()?'·'+nFilters():'';laterView();return}
   if(k&&(t.dataset.f==='title'||t.dataset.f==='desc')){k[t.dataset.f]=t.value;updNeed();save();laterView();return}
@@ -617,9 +643,9 @@ document.addEventListener('submit',e=>{
   e.preventDefault();const f=e.target;
   if(f.id==='lform'){const F=U.lf,bad=m=>{toast(m);sfx('del')};
     if(!per(F.person))return bad('Pick who is taking leave.');if(!F.from||!F.to)return bad('Pick the From and To dates.');
-    if(F.to<F.from)return bad('To date is before From date.');const n=wdays(F.from,F.to);if(!n)return bad('Those days are all weekend.');
-    S.leave.push({id:uid(),person:F.person,type:F.type,from:F.from,to:F.to,reason:F.reason.trim(),made:Date.now()});
-    toast(`Leave added: ${pname(F.person)}, ${F.type}, ${n} day${n>1?'s':''}.`);U.lf={...F,from:'',to:'',reason:''};sfx('add');save();render();return}
+    if(F.to<F.from)return bad('To date is before From date.');const n=ldays(F);if(!n)return bad('No working days in those dates (weekend or public holiday).');
+    S.leave.push({id:uid(),person:F.person,type:F.type,half:F.half,from:F.from,to:F.half?F.from:F.to,reason:F.reason.trim(),made:Date.now()});
+    toast(`Leave added: ${pname(F.person)}, ${F.type}, ${dtxt(n)}.`);U.lf={...F,from:'',to:'',reason:''};sfx('add');save();render();return}
   const v=(f.querySelector('textarea,input')?.value||'').trim();if(!v)return;
   if(f.classList.contains('cform')){const k=S.cards[U.ed];k.comments.push({by:S.me,name:per(S.me)?.name||'Me',text:v,at:Date.now()});save();rerender(dlg,edHTML);$('.dlgin',dlg).scrollTop=1e6;$('.cform input',dlg).focus();laterView();return}
   if(f.classList.contains('sadd')){const kind=f.dataset.kind,arr=kind==='per'?S.people:S.labels;arr.push({id:uid(),name:v,color:PAL[(arr.length*3)%PAL.length]});save();rerender(setD,setHTML);$(`.sadd[data-kind=${kind}] input`,setD).focus()}

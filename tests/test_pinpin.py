@@ -103,16 +103,29 @@ with sync_playwright() as p:
     assert pg.locator(".lv").count() == 1, "leave listed"
     assert not pg.locator("#remind").is_hidden() and "MC" in pg.locator("#remind").inner_text(), "reminder"
     assert pg.locator(".tot td", has_text="Me").count() == 1, "totals"
+    # half day on the same date counts 0.5
+    pg.locator("[data-act=lhalf][data-h=PM]").click()
+    pg.locator("#lfrom").fill(d.isoformat())
+    assert "0.5 working day" in pg.locator("#ldays").inner_text(), pg.locator("#ldays").inner_text()
+    pg.locator("#lform .btn").click(); pg.wait_for_timeout(200)
+    assert pg.locator(".lv", has_text="PM half day").count() == 1, "half day listed"
     pg.screenshot(path="shot_leave.png")
     pg.locator("#cbtn").click(); pg.wait_for_timeout(200)
     txt = pg.evaluate("window.__copied")
-    assert "*ON LEAVE* (1)" in txt and "Me · MC" in txt, txt
+    assert "*ON LEAVE* (2)" in txt and "Me · MC" in txt and "(0.5 day)" in txt, txt
     print(txt.split("*ON LEAVE*")[1])
 
     # calendar
     pg.locator("[data-act=view][data-v=cal]").click()
     assert pg.locator(".grid .mini", has_text="Test note").count() == 1, "calendar shows dated note"
     pg.screenshot(path="shot_cal.png")
+    assert pg.locator(".grid .lvm").count() >= 3, "leave on calendar"
+    for _ in range(24):   # walk to Dec 2027 to check holidays show
+        if "December 2027" in pg.locator(".calhead h2").inner_text(): break
+        pg.locator("[data-act=mon][data-d='1']").click()
+    if "December 2027" in pg.locator(".calhead h2").inner_text():
+        assert pg.locator(".day.hol .hn", has_text="Christmas").count() == 1, "holiday shown"
+
 
     # phone width
     pg.set_viewport_size({"width": 390, "height": 800})
