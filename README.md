@@ -20,8 +20,8 @@ PINPIN saves to the same Supabase project as the content calendar, in its own `p
 - **Owner:** everything.
 - **Team members:** only notes they created or are tagged on as person in charge. A note tagged to two or three people is shared by those people. Comments follow their note.
 - **Everyone:** lists, labels, people, leave and holidays. Leave day totals: owner sees all, members see their own.
-- Members can add notes, edit notes they can see, tag people, delete notes they created, add labels, and add or rename lists.
-  Only the owner manages people, edits or deletes labels, and deletes lists. A member can't take themselves off a note someone else made.
+- Members can add notes, edit notes they can see, tag people, delete notes they created, and add labels.
+  Only the owner manages people, edits or deletes labels, and adds, edits or deletes lists (default lists: Ideas, To do, Doing, Done). A member can't take themselves off a note someone else made.
 
 ### Set up
 1. **Database:** open Supabase > SQL Editor > New query, paste all of `schema.sql`, and click **Run**.

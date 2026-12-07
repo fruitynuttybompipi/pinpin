@@ -11,7 +11,7 @@
 <meta name="theme-color" content="#6b3d1c">
 <meta name="apple-mobile-web-app-title" content="PINPIN">
 <link rel="preload" href="fonts/press-start-2p-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="preload" href="fonts/poppins-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/geist-pixel-square.woff2" as="font" type="font/woff2" crossorigin>
 <style>
 /* Self-hosted fonts (SIL OFL, see fonts/OFL.txt), same set as the content calendar. */
 @font-face{font-family:"Pixelify Sans";font-weight:400;font-display:swap;src:url(fonts/pixelify-sans-latin-400-normal.woff2) format("woff2");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
@@ -24,30 +24,21 @@
 @font-face{font-family:"Press Start 2P";font-display:swap;src:url(fonts/press-start-2p-latin-ext-400-normal.woff2) format("woff2");unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF}
 /* Pixelify's 2 and 5 read as S and 8 at small sizes: digits come from Jersey 10, scaled to match. */
 @font-face{font-family:"CC Digits";font-display:swap;src:url(fonts/jersey-10-digits.woff2) format("woff2");unicode-range:U+0030-0039;size-adjust:122%}
-/* Reading text (note titles, notes, comments, calendar items, form fields) uses Poppins; pixel type stays on labels and controls. */
-@font-face{font-family:"Poppins";font-weight:400;font-display:swap;src:url(fonts/poppins-latin-400-normal.woff2) format("woff2");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
-@font-face{font-family:"Poppins";font-weight:400;font-display:swap;src:url(fonts/poppins-latin-ext-400-normal.woff2) format("woff2");unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF}
-@font-face{font-family:"Poppins";font-weight:500;font-display:swap;src:url(fonts/poppins-latin-500-normal.woff2) format("woff2");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
-@font-face{font-family:"Poppins";font-weight:500;font-display:swap;src:url(fonts/poppins-latin-ext-500-normal.woff2) format("woff2");unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF}
-@font-face{font-family:"Poppins";font-weight:600;font-display:swap;src:url(fonts/poppins-latin-600-normal.woff2) format("woff2");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
-@font-face{font-family:"Poppins";font-weight:600;font-display:swap;src:url(fonts/poppins-latin-ext-600-normal.woff2) format("woff2");unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF}
-@font-face{font-family:"Poppins";font-weight:700;font-display:swap;src:url(fonts/poppins-latin-700-normal.woff2) format("woff2");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
-@font-face{font-family:"Poppins";font-weight:700;font-display:swap;src:url(fonts/poppins-latin-ext-700-normal.woff2) format("woff2");unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF}
-@font-face{font-family:"Poppins";font-weight:800;font-display:swap;src:url(fonts/poppins-latin-800-normal.woff2) format("woff2");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
-@font-face{font-family:"Poppins";font-weight:800;font-display:swap;src:url(fonts/poppins-latin-ext-800-normal.woff2) format("woff2");unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF}
+/* Reading text (note titles, notes, comments, calendar items, form fields) uses Geist Pixel (Square, one weight: declared 100-900 so the browser never fakes bold on the pixels); pixel type stays on labels and controls. */
+@font-face{font-family:"Geist Pixel";font-weight:100 900;font-display:swap;src:url(fonts/geist-pixel-square.woff2) format("woff2")}
 /* VOICE: playful 8-bit, bouncy, a little cheeky
    IDEA: a pixel-art corkboard on your wall; every task is a sticky note held by a pixel push pin
    PICTURE: the board itself, cork to the edges, notes tilted like real paper
    COLOUR and TYPE: cork brown, bright sticky-note colours, tomato-red pins; Press Start 2P for labels, Pixelify Sans for text
    LAYOUT: wooden top rail, optional filter strip, lists scroll sideways; calendar swaps in for the board */
 :root{color-scheme:light dark;--cork:light-dark(#c98b52,#3b2416);--rail:light-dark(#6b3d1c,#140b06);--on:light-dark(#2a170a,#f6e7d3);--muted:light-dark(rgba(42,23,10,.72),rgba(246,231,211,.72));--well:light-dark(rgba(70,35,10,.14),rgba(0,0,0,.28));--lamp:light-dark(rgba(255,240,200,.18),rgba(255,180,90,.16));--line:#1d120a;--paper:#fff7e2;--ink:#1d120a;--red:#ff4d4d;--px:0 -3px var(--line),0 3px var(--line),-3px 0 var(--line),3px 0 var(--line)}
-:root{--read:"Poppins",system-ui,"PingFang SC","Microsoft YaHei",sans-serif}
+:root{--read:"Geist Pixel",system-ui,"PingFang SC","Microsoft YaHei",sans-serif}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
 @supports not (color:light-dark(#000,#fff)){:root{--cork:#c98b52;--rail:#6b3d1c;--on:#2a170a;--muted:rgba(42,23,10,.72);--well:rgba(70,35,10,.14);--lamp:rgba(255,240,200,.18)}}
 html,body{height:100%}body{height:100dvh}
-body{margin:0;display:flex;flex-direction:column;overflow:hidden;color:var(--on);font:17px/1.4 "Poppins",system-ui,sans-serif;font-synthesis-weight:none;image-rendering:pixelated;background:radial-gradient(ellipse at 50% 0,var(--lamp),transparent 65%),var(--tex,linear-gradient(transparent,transparent)) 0 0/192px,var(--cork)}
+body{margin:0;display:flex;flex-direction:column;overflow:hidden;color:var(--on);font:17px/1.4 "Geist Pixel",system-ui,sans-serif;font-synthesis-weight:none;image-rendering:pixelated;background:radial-gradient(ellipse at 50% 0,var(--lamp),transparent 65%),var(--tex,linear-gradient(transparent,transparent)) 0 0/192px,var(--cork)}
 button,input,select,textarea{font:inherit;color:inherit}
 :focus-visible{outline:3px dashed var(--red);outline-offset:4px}
 .btn{text-decoration:none;font:12px/1.3 "Press Start 2P",monospace;color:var(--ink);background:#ffe066;border:0;margin:3px;padding:10px 12px;min-height:44px;display:inline-flex;align-items:center;gap:8px;cursor:pointer;box-shadow:var(--px),4px 6px 0 2px rgba(0,0,0,.3)}
@@ -234,9 +225,9 @@ body.dragging,body.dragging *{cursor:grabbing!important}
 .linkish{min-height:32px;padding:4px 0;font-size:15px;color:#6b5a4a;background:none;border:0;text-decoration:underline;cursor:pointer}
 .seg{display:flex;gap:10px}
 .seg button{flex:1;display:grid;gap:4px;min-height:58px;padding:8px;font:14px "Press Start 2P",monospace;color:var(--ink);background:#fff;border:3px solid var(--line);cursor:pointer;opacity:.55}
-.seg small{font:14px "Poppins",sans-serif}
+.seg small{font:14px "Geist Pixel",sans-serif}
 .seg .on{opacity:1;box-shadow:3px 3px 0 var(--line)}.seg [data-t=AL].on{background:#8fd3ff}.seg [data-t=MC].on{background:#ff9ec7}
-.ldays{margin:16px 0 4px;font:13px/1.7 "Press Start 2P",monospace}.ldays small{font:15px "Poppins",sans-serif;color:#6b5a4a}.ldays.bad{color:#c1121f}
+.ldays{margin:16px 0 4px;font:13px/1.7 "Press Start 2P",monospace}.ldays small{font:15px "Geist Pixel",sans-serif;color:#6b5a4a}.ldays.bad{color:#c1121f}
 .lform .btn{margin-top:18px}
 .lh{margin:0 0 12px;font:13px/1.4 "Press Start 2P",monospace;color:var(--on)}
 .lvl{display:grid;gap:10px;margin:0 0 26px;padding:0;list-style:none}
@@ -468,21 +459,21 @@ const menuHTML=c=>`<div class="cmenu" role="menu">
 <button data-act="rename">Rename list</button>
 <button data-act="toggledone">${c.done?'Unmark as done list':'Make this the done list'}</button>
 <div class="lim">Limit <button data-act="lim" data-d="-1" aria-label="Lower limit">-</button><b>${c.limit||'off'}</b><button data-act="lim" data-d="1" aria-label="Raise limit">+</button></div>
-${OWNER?'<button data-act="delcol" class="warn">Delete list</button>':''}</div>`;
+<button data-act="delcol" class="warn">Delete list</button></div>`;
 function colHTML(c,i){
   const ks=c.cards.map(id=>S.cards[id]).filter(Boolean),live=ks.filter(k=>!isArch(k)).length,full=c.limit>0&&live>c.limit,anyShown=ks.some(match);
   return `<section class="col${full?' full':''}" data-col="${esc(c.id)}">
 <div class="tape" style="--tc:${TAPE[i%TAPE.length]}">
 ${U.renaming===c.id?`<input class="rn" value="${esc(c.name)}" aria-label="List name">`:`<h2>${esc(c.name)}</h2>`}
 <span class="count" title="${full?'Over the limit':'Notes'}">${live}${c.limit?'/'+c.limit:''}${full?' FULL':''}</span>
-<button class="mbtn" data-act="cmenu" aria-label="Options for ${esc(c.name)}" aria-expanded="${U.menu===c.id}">${ICON.dots}</button>
-${U.menu===c.id?menuHTML(c):''}</div>
+${OWNER?`<button class="mbtn" data-act="cmenu" aria-label="Options for ${esc(c.name)}" aria-expanded="${U.menu===c.id}">${ICON.dots}</button>
+${U.menu===c.id?menuHTML(c):''}`:''}</div>
 <div class="cbody" data-col="${esc(c.id)}">${ks.map(k=>noteHTML(k,c)).join('')}${anyShown?'':`<p class="empty">${pinSvg('empty',28)}<br>${live||U.arch?'Nothing here matches the filter.':EMPTY[hash(c.id)%EMPTY.length]}</p>`}</div>
 <button class="btn ghosty addn" data-act="add">+ Note</button>
 </section>`}
 function renderBoard(){
   const ys={};$$('.cbody',board).forEach(b=>ys[b.dataset.col]=b.scrollTop);
-  board.innerHTML=S.cols.map(colHTML).join('')+'<button class="addcol" data-act="addcol">+ New list</button>';
+  board.innerHTML=S.cols.map(colHTML).join('')+(OWNER?'<button class="addcol" data-act="addcol">+ New list</button>':'');// lists are the owner's to shape
   $$('.cbody',board).forEach(b=>b.scrollTop=ys[b.dataset.col]||0);
   $('#jump').innerHTML=S.cols.map((c,i)=>`<button data-act="jump" data-i="${i}">${esc(c.name)}<b>${c.cards.filter(id=>S.cards[id]&&!isArch(S.cards[id])).length}</b></button>`).join('')+`<button data-act="jump" data-i="${S.cols.length}">+ List</button>`;
   syncJump();

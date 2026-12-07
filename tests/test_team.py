@@ -85,8 +85,7 @@ with sync_playwright() as p:
     pg.locator("#setbtn").click()
     assert pg.locator("#set input[data-pn]").count() == 0 and pg.locator("#set .sadd[data-kind=per]").count() == 0, "member can't edit people"
     pg.locator("#set [data-act=close]").first.click()
-    pg.locator(".col").nth(0).locator("[data-act=cmenu]").click()
-    assert pg.locator("[data-act=delcol]").count() == 0, "member can't delete lists"
+    assert pg.locator("[data-act=cmenu]").count() == 0 and pg.locator("[data-act=addcol]").count() == 0, "member can't add or edit lists"
     pg.locator("[data-act=view][data-v=leave]").click()
     assert pg.locator("#lp option").count() == 1, "member applies only for self"
     pg.screenshot(path="shot_team_member.png")

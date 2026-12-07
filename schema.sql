@@ -207,8 +207,8 @@ create policy "read" on public.pp_members for select to authenticated using (pub
 create policy "owner writes" on public.pp_members for all to authenticated using (public.pp_is_owner()) with check (public.pp_is_owner());
 
 create policy "read" on public.pp_lists for select to authenticated using (public.pp_me() is not null);
-create policy "add" on public.pp_lists for insert to authenticated with check (public.pp_me() is not null);
-create policy "edit" on public.pp_lists for update to authenticated using (public.pp_me() is not null) with check (public.pp_me() is not null);
+create policy "owner adds" on public.pp_lists for insert to authenticated with check (public.pp_is_owner());
+create policy "owner edits" on public.pp_lists for update to authenticated using (public.pp_is_owner()) with check (public.pp_is_owner());
 create policy "owner deletes" on public.pp_lists for delete to authenticated using (public.pp_is_owner());
 
 create policy "read" on public.pp_labels for select to authenticated using (public.pp_me() is not null);
@@ -267,5 +267,5 @@ do $$ begin
   end if;
 end $$;
 insert into public.pp_lists (name, pos, is_done)
-  select * from (values ('To do', 0::double precision, false), ('Doing', 1, false), ('Done', 2, true)) v
+  select * from (values ('Ideas', -1::double precision, false), ('To do', 0, false), ('Doing', 1, false), ('Done', 2, true)) v
   where not exists (select 1 from public.pp_lists);

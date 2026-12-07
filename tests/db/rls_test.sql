@@ -45,12 +45,13 @@ do $$ begin insert into pp_comments (card_id, body) values ('00000000-0000-0000-
 insert into pp_leave (member, type, date_from, date_to) select b, 'AL', '2026-12-08', '2026-12-09' from ids;
 do $$ begin insert into pp_leave (member, type, date_from, date_to) select a, 'MC', '2026-12-08', '2026-12-08' from ids; raise notice 'FAIL: allowed';
   exception when insufficient_privilege then raise notice 'ok: blocked'; end $$;
-\echo Christine adds a label (ok), renames a label (expect 0 rows), adds and renames a list (ok), deletes a list (expect 0 rows):
+\echo Christine adds a label (ok), renames a label (expect 0 rows), adds a list (expect blocked), renames or deletes a list (expect 0 rows):
 insert into pp_labels (id, name) values ('00000000-0000-0000-0000-0000000000aa','Brand A');
 with u as (update pp_labels set name='x' returning 1) select count(*) as label_renames from u;
-insert into pp_lists (id, name, pos) values ('00000000-0000-0000-0000-0000000000bb','Review', 3);
-with u as (update pp_lists set name='Reviewing' where id='00000000-0000-0000-0000-0000000000bb' returning 1) select count(*) as list_renames from u;
-with d as (delete from pp_lists where id='00000000-0000-0000-0000-0000000000bb' returning 1) select count(*) as list_deletes from d;
+do $$ begin insert into pp_lists (name, pos) values ('Review', 3); raise notice 'FAIL: allowed';
+  exception when insufficient_privilege then raise notice 'ok: blocked'; end $$;
+with u as (update pp_lists set name='Reviewing' where name='Doing' returning 1) select count(*) as list_renames from u;
+with d as (delete from pp_lists where name='Doing' returning 1) select count(*) as list_deletes from d;
 \echo Christine adds a person (expect blocked):
 do $$ begin insert into pp_members (name, email) values ('Friend','f@dcstudio.my'); raise notice 'FAIL: allowed';
   exception when insufficient_privilege then raise notice 'ok: blocked'; end $$;
