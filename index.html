@@ -388,20 +388,21 @@ function syncJump(){const k=board.children,step=(k[1]?.offsetLeft-k[0]?.offsetLe
   $$('#jump button').forEach((b,j)=>{b.classList.toggle('on',j===i);if(j===i&&b.offsetParent)b.scrollIntoView({block:'nearest',inline:'nearest'})})}
 let tJump;board.addEventListener('scroll',()=>{clearTimeout(tJump);tJump=setTimeout(syncJump,80)},{passive:true});
 /* copy-as-message: every shown note, list by list, with progress and person in charge */
-const DOW=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'],bar=p=>'▓'.repeat(Math.round(p/10))+'░'.repeat(10-Math.round(p/10));
+const DOW=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
 const day=s=>{const d=pd(s);return`${DOW[d.getDay()]} ${d.getDate()} ${MONTH[d.getMonth()].slice(0,3)}`};
 function report(){
   const t=today(),out=[],all=[];
-  for(const c of S.cols){const ks=c.cards.map(id=>S.cards[id]).filter(k=>k&&match(k));if(!ks.length)continue;all.push(...ks.map(k=>[k,c]));
+  for(const c of S.cols){if(/idea/i.test(c.name))continue;// shortcut: Ideas lists skipped by name; add a per-list toggle if lists get renamed
+    const ks=c.cards.map(id=>S.cards[id]).filter(k=>k&&match(k));if(!ks.length)continue;all.push(...ks.map(k=>[k,c]));
     out.push('',`*${c.name.toUpperCase()}* (${ks.length})`);
     ks.forEach((k,i)=>{const h=hot(k,c),st=dueState(k,c.done),who=k.people.map(per).filter(Boolean).map(p=>p.name).join(', ')||'unassigned';
       const flag=(c.done?'✅ ':'')+(h.includes('late')?'🚨 ':'')+(h.includes('soon')?'⏰ ':'')+(h.includes('urgent')?'🔥 ':'');
       const due=k.due?` · Due: ${day(k.due)}${st&&st!=='ok'?` (${dueText(k,st).toLowerCase()})`:''}`:'',labs=k.labels.map(lab).filter(Boolean).map(l=>l.name).join(', ');
-      out.push(`${i+1}. ${flag}${k.title}`,`   ${bar(k.progress)} ${k.progress}%`,`   PIC: ${who}${due}${labs?' · '+labs:''}`)})}
+      out.push(`${i+1}. ${flag}${k.title}`,`   ${k.progress}% · PIC: ${who}${due}${labs?' · '+labs:''}`)})}
   if(!all.length)return'';
   const avg=Math.round(all.reduce((s,[k])=>s+k.progress,0)/all.length),late=all.filter(([k,c])=>hot(k,c).includes('late')).length;
   return [`📌 *PINPIN update* · ${DOW[t.getDay()]} ${t.getDate()} ${MONTH[t.getMonth()]} ${t.getFullYear()}${nFilters()?' (filtered)':''}`,
-    `Overall: ${bar(avg)} ${avg}% · ${all.length} note${all.length>1?'s':''}${late?` · ${late} late`:''}`,...out].join('\n')}
+    `Overall: ${avg}% · ${all.length} note${all.length>1?'s':''}${late?` · ${late} late`:''}`,...out].join('\n')}
 const renderView=()=>U.view==='board'?renderBoard():renderCal();
 let tView;const laterView=()=>{clearTimeout(tView);tView=setTimeout(renderView,150)};
 function renderFilters(){

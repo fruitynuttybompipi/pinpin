@@ -75,6 +75,7 @@ with sync_playwright() as p:
     pg.locator("#cbtn").click(); pg.wait_for_timeout(200)
     txt = pg.evaluate("window.__copied")
     assert "*DONE*" in txt and "PIC: Me" in txt and "35%" in txt and "Test note" in txt, txt
+    assert "*IDEAS*" not in txt and "▓" not in txt, txt
     print(txt)
 
     # filter by the new label
