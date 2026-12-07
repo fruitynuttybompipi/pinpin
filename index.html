@@ -159,7 +159,7 @@ input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color])
 .avas{display:flex;margin-left:auto}.avas .ava+.ava{margin-left:-6px}
 .ava{display:inline-grid;place-items:center;width:26px;height:26px;flex:none;font:11px "Press Start 2P",monospace;color:var(--ink);background:var(--c);border:2px solid var(--line)}
 .ava.pix{overflow:hidden}.ava.pix svg{width:100%;height:100%;display:block}
-.pind{max-width:420px}.pind input{width:100%;font:22px/1.2 "Press Start 2P",monospace;letter-spacing:4px;text-align:center}.pind .warnmsg{color:#c1121f;min-height:1.4em}
+.pind{max-width:420px}.pind input{width:100%;font:22px/1.2 "Press Start 2P",monospace;letter-spacing:4px;text-align:center}.warnmsg{color:#c1121f}.pind .warnmsg{min-height:1.4em}
 .avd{max-width:720px}.avrow{display:flex;gap:24px;flex-wrap:wrap;align-items:flex-start}.avbig{flex:none;width:160px;height:160px;background:var(--c);border:4px solid var(--line);box-shadow:6px 6px 0 rgba(0,0,0,.25)}.avbig svg{width:100%;height:100%;display:block}
 .avopts{flex:1;min-width:260px}.avopts .chips{display:flex;flex-wrap:wrap;gap:6px}.avpick{padding:2px;background:#fff8e6;border:3px solid var(--line);line-height:0;cursor:pointer}.avpick.on{outline:4px solid #ff4d4d;outline-offset:1px}.avpick svg{width:44px;height:44px}
 .note.isdone h3{text-decoration:line-through 3px;padding-right:64px}
@@ -733,6 +733,7 @@ ${REMOTE&&OWNER?'<p class="hint">Only people listed here can sign in, with their
 <span class="lbl">Labels</span>${S.labels.map(l=>OWNER?`<div class="srow"><button class="sw" style="background:${esc(l.color)}" data-act="lcolor" data-id="${esc(l.id)}" aria-label="Change colour of ${esc(l.name)}"></button><input data-ln="${esc(l.id)}" value="${esc(l.name)}" aria-label="Label name"><button class="btn ghosty sm" data-act="dellab" data-id="${esc(l.id)}" aria-label="Delete label ${esc(l.name)}">X</button></div>`:`<div class="srow"><span class="sw" style="background:${esc(l.color)}"></span><span>${esc(l.name)}</span></div>`).join('')}
 <form class="sadd" data-kind="lab"><input placeholder="Add a label" aria-label="New label name"><button class="btn">Add</button></form>
 <span class="lbl">Board pets</span><label class="me"><input type="checkbox" id="petsOn"${petsOn()?' checked':''}> Let Oreo the cat and Kaya the corgi visit this board</label>${calmPets()?'<p class="hint">Reduce Motion is on for this device, so pets only come when you call them.</p>':''}<div class="row"><button class="btn" data-act="callpet">Call a pet</button></div>
+${REMOTE&&OWNER?'<span class="lbl">Daily backup</span><p class="hint" id="bkup">Checking the last backup…</p>':''}
 <span class="lbl">Backup</span><p class="hint">${REMOTE?'The team board is saved online. Copy backup saves what you can see.':'Your board lives in this browser only. Copy a backup now and then; paste it here or load the file to restore.'}</p>
 <div class="row"><button class="btn" data-act="copy">Copy backup</button>${!REMOTE||OWNER?'<label class="btn ghosty">Load file<input type="file" id="rf" accept=".json,.txt,application/json" hidden></label>':''}</div>
 ${!REMOTE||OWNER?`<textarea id="rt" rows="3" placeholder="…or paste a backup here" aria-label="Paste a backup"></textarea>
@@ -773,6 +774,11 @@ function openAv(first){if(!window.PixelAvatar)return;const me=per(S.me);U.av=me?
 async function saveAv(){const me=per(S.me);if(!me)return;
   if(REMOTE){const{error}=await sb.rpc('pp_set_avatar',{a:U.av});if(error){toast(friendly(error));return}}
   me.avatar=U.av;if(!REMOTE)save();$('#avD').close();render();if(setD.open)rerender(setD,setHTML);toast('Looking sharp.')}
+// owner only: when the nightly GitHub backup (pinpin-data repo) last ran; the workflow writes pp_backup
+async function showBackup(){if(!REMOTE||!OWNER)return;const{data,error}=await sb.from('pp_backup').select('at,changed');const e=$('#bkup');if(!e)return;
+  const b=!error&&data?.[0];if(!b){e.textContent=error?`Couldn't check the backup: ${error.message}`:'No backup recorded yet. The next one runs at 2:30 am.';return}
+  const t=Date.parse(b.at),d=new Date(t),late=Date.now()-t>26*36e5;
+  e.innerHTML=`${late?'<b class="warnmsg">Late!</b> ':''}Last backup: <b>${DOW[d.getDay()]} ${d.getDate()} ${MONTH[d.getMonth()].slice(0,3)}, ${d.toLocaleTimeString([],{hour:'numeric',minute:'2-digit'})}</b> (${ago(t)})${b.changed?'':', nothing new since the one before'}. It runs every night at 2:30 am into the private pinpin-data repo on GitHub.${late?' Check pinpin-data › Actions on GitHub.':''}`}
 const armed=(b,txt)=>{if(b.dataset.armed)return true;b.dataset.armed=1;b.textContent=txt;return false};
 
 /* ---------- clicks ---------- */
@@ -803,7 +809,7 @@ document.addEventListener('click',e=>{
     case'dellv':if(!armed(b,'Sure?'))break;S.leave=S.leave.filter(l=>l.id!==id);save();render();break;
     case'jump':board.children[+b.dataset.i]?.scrollIntoView({behavior:'smooth',inline:'center',block:'nearest'});break;
     case'filt':U.showF=!U.showF;render();if(U.showF)$('#q').focus();break;
-    case'settings':setD.innerHTML=setHTML();setD.showModal();break;
+    case'settings':setD.innerHTML=setHTML();setD.showModal();showBackup();break;
     case'nosample':S.sample=false;save();render();break;
     case'clearf':U.arch=false;U.q='';$('#q').value='';U.fl.clear();U.fp.clear();U.fd='';$('#fd').value='';render();break;
     case'fl':case'fp':{const s=U[a];s.has(id)?s.delete(id):s.add(id);render();break}

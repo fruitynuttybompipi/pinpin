@@ -258,6 +258,20 @@ grant select on public.pp_members, public.pp_lists, public.pp_labels, public.pp_
 revoke execute on function public.pp_me(), public.pp_is_owner(), public.pp_whoami(), public.pp_set_avatar(text) from public, anon;
 grant execute on function public.pp_email(), public.pp_me(), public.pp_is_owner(), public.pp_whoami(), public.pp_set_avatar(text) to authenticated;
 
+-- ---------- Nightly backup marker ----------
+-- the GitHub backup workflow (pinpin-data repo) stamps this after each run; only the owner can read it
+create table if not exists public.pp_backup (
+  id int primary key default 1 check (id = 1),
+  at timestamptz not null,
+  changed boolean not null default true
+);
+alter table public.pp_backup enable row level security;
+drop policy if exists "owner reads" on public.pp_backup;
+create policy "owner reads" on public.pp_backup for select to authenticated using (public.pp_is_owner());
+revoke all on public.pp_backup from anon;
+grant select on public.pp_backup to authenticated;
+grant select, insert, update on public.pp_backup to service_role;
+
 -- ---------- Live updates ----------
 do $$ declare t text; begin
   if exists (select 1 from pg_publication where pubname = 'supabase_realtime') then

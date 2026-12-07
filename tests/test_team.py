@@ -9,7 +9,7 @@ L = ["00000000-0000-4000-8000-0000000000%02d" % i for i in (1, 2, 3)]
 db = {"pp_members": [{"id": O, "name": "CC", "email": "cc@dcstudio.my", "color": "#4dabf7", "is_owner": True, "created_at": "2026-01-01T00:00:00Z"}],
       "pp_labels": [], "pp_lists": [{"id": L[0], "name": "To do", "pos": 0, "is_done": False, "wip_limit": 0},
       {"id": L[1], "name": "Doing", "pos": 1, "is_done": False, "wip_limit": 0}, {"id": L[2], "name": "Done", "pos": 2, "is_done": True, "wip_limit": 0}],
-      "pp_cards": [], "pp_leave": [], "pp_comments": []}
+      "pp_cards": [], "pp_leave": [], "pp_comments": [], "pp_backup": [{"at": "2026-12-07T18:30:05Z", "changed": True}]}
 errors = []
 
 def page(p, who):
@@ -32,6 +32,12 @@ with sync_playwright() as p:
     pg = page(b, {"id": O, "email": "cc@dcstudio.my", "owner": True, "name": "CC"})
     assert pg.locator("#gate").is_hidden(), pg.locator("#gmsg").inner_text()
     assert pg.locator(".col").count() == 3, "lists loaded"
+    pg.wait_for_timeout(100)
+    # owner sees when the nightly backup last ran
+    pg.evaluate("document.querySelector('#avD').close()"); pg.locator("#setbtn").click(); pg.wait_for_timeout(200)
+    assert "Last backup:" in pg.locator("#bkup").inner_text(), pg.locator("#bkup").inner_text()
+    pg.locator("#set [data-act=close]").first.click()
+    pg.evaluate("openAv(true)")
     # first visit: pick a pixel avatar, saved through pp_set_avatar
     assert pg.locator("#avD[open]").count() == 1, "avatar picker on first visit"
     pg.locator("#avD [data-k=g][data-v=f]").click(); pg.locator("#avD [data-k=face][data-v='2']").click()
@@ -91,6 +97,7 @@ with sync_playwright() as p:
     assert "Weekly Update" not in al, "Monday nudge is owner-only"
     pg.locator("[data-act=view][data-v=board]").click()
     pg.locator("#setbtn").click()
+    assert pg.locator("#bkup").count() == 0, "backup time is owner-only"
     assert pg.locator("#set input[data-pn]").count() == 0 and pg.locator("#set .sadd[data-kind=per]").count() == 0, "member can't edit people"
     pg.locator("#set [data-act=close]").first.click()
     assert pg.locator("[data-act=cmenu]").count() == 0 and pg.locator("[data-act=addcol]").count() == 0, "member can't add or edit lists"
