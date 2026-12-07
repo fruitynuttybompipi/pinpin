@@ -72,7 +72,6 @@ input[type=date]{cursor:pointer}
     <button class="btn ghosty" data-act="view" data-v="leave">On leave<span id="lvn"></span></button>
   </nav>
   <div class="tools">
-    <a class="btn ghosty" id="ccl" href="https://fruitynuttybompipi.github.io/content-calendar/" target="_blank" rel="noopener" aria-label="Content Calendar (opens in a new tab)"><span id="ccicon"></span><span class="ftxt">Content Calendar</span></a>
     <button class="btn ghosty" id="abtn" data-act="bell" aria-label="Alerts" aria-expanded="false" aria-controls="apop"><span id="aicon"></span><span id="ann"></span></button>
     <button class="btn ghosty" id="fbtn" data-act="filt" aria-label="Filters"><span id="ficon"></span><span class="ftxt">Filter</span><span id="fn"></span></button>
     <button class="btn ghosty" id="cbtn" data-act="report" aria-label="Copy progress update"><span id="cicon"></span><span class="ftxt">Copy</span></button>
@@ -284,6 +283,11 @@ dialog::backdrop{background:rgba(20,10,4,.6)}
 </style>
 <dialog id="dlg" aria-label="Edit note"></dialog>
 <dialog id="set" class="set" aria-label="Board settings"></dialog>
+<style>
+.fab{position:fixed;right:max(2vw,16px);bottom:calc(18px + env(safe-area-inset-bottom));z-index:40;display:grid;place-items:center;width:58px;height:58px;color:var(--ink);background:#ffe066;border:3px solid var(--line);border-radius:50%;box-shadow:4px 5px 0 rgba(0,0,0,.35);transition:transform .12s}
+.fab:hover{transform:translateY(-3px)}.fab:active{transform:translate(2px,3px);box-shadow:1px 2px 0 rgba(0,0,0,.35)}
+</style>
+<a class="fab" id="ccl" href="https://fruitynuttybompipi.github.io/content-calendar/" target="_blank" rel="noopener" title="Content Calendar" aria-label="Content Calendar (opens in a new tab)"><span id="ccicon"></span></a>
 <div class="toast" id="toast" role="status" hidden></div>
 <style>
 .gate{position:fixed;inset:0;z-index:95;display:grid;place-items:center;padding:20px;background:radial-gradient(ellipse at 50% 0,var(--lamp),transparent 65%),var(--tex,linear-gradient(transparent,transparent)) 0 0/192px,var(--cork)}
@@ -888,7 +892,7 @@ async function boot(){
 {const c=document.createElement('canvas');c.width=c.height=48;const x=c.getContext('2d');
   for(let i=0;i<2304;i++){const r=Math.random();if(r<.17){x.fillStyle=r<.1?'rgba(0,0,0,.14)':'rgba(255,255,255,.1)';x.fillRect(i%48,i/48|0,1,1)}}
   document.body.style.setProperty('--tex',`url(${c.toDataURL()})`)}
-$('#logopin').innerHTML=px(PINR,{k:'#fff7e2','#':'#ff4d4d',d:'#a82222',w:'#fff'},26);$('#ficon').innerHTML=ICON.funnel;$('#cicon').innerHTML=ICON.clip;$('#setbtn').innerHTML=ICON.dots;$('#aicon').innerHTML=ICON.bell;$('#ccicon').innerHTML=ICON.cal;
+$('#logopin').innerHTML=px(PINR,{k:'#fff7e2','#':'#ff4d4d',d:'#a82222',w:'#fff'},26);$('#ficon').innerHTML=ICON.funnel;$('#cicon').innerHTML=ICON.clip;$('#setbtn').innerHTML=ICON.dots;$('#aicon').innerHTML=ICON.bell;$('#ccicon').innerHTML=px(['.k.....k.','kkkkkkkkk','k.......k','kkkkkkkkk','k.k.k.k.k','k.......k','k.k.k.k.k','kkkkkkkkk'],K,26);
 if(!REMOTE)S.cols.forEach(archiveDone);
 render();
 if(REMOTE)boot();
