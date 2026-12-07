@@ -1,0 +1,549 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PINPIN board</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@400;600;700&family=Press+Start+2P&display=swap" rel="stylesheet">
+<style>
+/* VOICE: playful 8-bit, bouncy, a little cheeky
+   IDEA: a pixel-art corkboard on your wall; every task is a sticky note held by a pixel push pin
+   PICTURE: the board itself, cork to the edges, notes tilted like real paper
+   COLOUR and TYPE: cork brown, bright sticky-note colours, tomato-red pins; Press Start 2P for labels, Pixelify Sans for text
+   LAYOUT: wooden top rail, optional filter strip, lists scroll sideways; calendar swaps in for the board */
+:root{color-scheme:light dark;--cork:light-dark(#c98b52,#3b2416);--rail:light-dark(#6b3d1c,#140b06);--on:light-dark(#2a170a,#f6e7d3);--muted:light-dark(rgba(42,23,10,.72),rgba(246,231,211,.72));--well:light-dark(rgba(70,35,10,.14),rgba(0,0,0,.28));--lamp:light-dark(rgba(255,240,200,.18),rgba(255,180,90,.16));--line:#1d120a;--paper:#fff7e2;--ink:#1d120a;--red:#ff4d4d;--px:0 -3px var(--line),0 3px var(--line),-3px 0 var(--line),3px 0 var(--line)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+@supports not (color:light-dark(#000,#fff)){:root{--cork:#c98b52;--rail:#6b3d1c;--on:#2a170a;--muted:rgba(42,23,10,.72);--well:rgba(70,35,10,.14);--lamp:rgba(255,240,200,.18)}}
+html,body{height:100%}body{height:100dvh}
+body{margin:0;display:flex;flex-direction:column;overflow:hidden;color:var(--on);font:17px/1.4 "Pixelify Sans",system-ui,sans-serif;image-rendering:pixelated;background:radial-gradient(ellipse at 50% 0,var(--lamp),transparent 65%),var(--tex,linear-gradient(transparent,transparent)) 0 0/192px,var(--cork)}
+button,input,select,textarea{font:inherit;color:inherit}
+:focus-visible{outline:3px dashed var(--red);outline-offset:4px}
+.btn{font:12px/1.3 "Press Start 2P",monospace;color:var(--ink);background:#ffe066;border:0;margin:3px;padding:10px 12px;min-height:44px;display:inline-flex;align-items:center;gap:8px;cursor:pointer;box-shadow:var(--px),4px 6px 0 2px rgba(0,0,0,.3)}
+.btn:active{transform:translate(3px,4px);box-shadow:var(--px)}
+.btn.ghosty{background:var(--paper)}.btn.on{background:var(--red);color:#fff}.btn.danger{background:var(--red);color:#fff}
+.btn.sm{min-height:36px;padding:6px 9px}
+input,select,textarea{font-size:16px;color:var(--ink);background:var(--paper);border:3px solid var(--line);border-radius:0;padding:8px 10px;min-height:44px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.rail{position:relative;z-index:5;display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;padding:8px max(2vw,12px);background:var(--rail);color:#f6e7d3;border-bottom:4px solid var(--line);box-shadow:0 6px 0 rgba(0,0,0,.25)}
+.logo{display:flex;align-items:center;gap:10px;margin:0;font:16px "Press Start 2P",monospace;color:#ffe066;text-shadow:3px 3px 0 var(--line)}
+.views,.tools{display:flex;gap:4px;flex-wrap:wrap}.tools{margin-left:auto}
+#fn:empty{display:none}
+.strip{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;padding:10px max(2vw,12px);background:var(--well);border-bottom:3px dashed rgba(0,0,0,.25)}
+.strip input[type=search]{width:220px}
+.chips{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.chip{display:inline-flex;align-items:center;gap:6px;min-height:40px;padding:4px 10px;font-size:15px;color:var(--ink);background:var(--c,#eee);border:3px solid var(--line);cursor:pointer;opacity:.6}
+.chip.on{opacity:1;box-shadow:3px 3px 0 var(--line);transform:translate(-1px,-1px)}
+.sample{align-self:flex-start;display:flex;align-items:center;gap:10px;margin:14px max(2vw,14px) 0;padding:4px 4px 4px 14px;font-size:15px;color:var(--ink);background:var(--paper);box-shadow:var(--px),4px 5px 0 1px rgba(0,0,0,.25)}
+.jump{display:none}
+@media(max-width:600px){
+  .rail{gap:4px 6px;padding:6px 10px}.logo{font-size:0;gap:0}
+  .views{order:3;flex:1 0 100%}.views .btn{flex:1;justify-content:center}
+  .ftxt{display:none}
+  .strip{gap:8px;padding:8px 12px}.strip input[type=search]{width:100%}
+  .strip .chips{flex-wrap:nowrap;overflow-x:auto;width:100%;padding:2px 2px 6px}.strip .chip{flex:none}
+  .sample{margin:10px 12px 0;font-size:14px}
+  .jump{display:flex;gap:8px;overflow-x:auto;padding:10px 12px 2px;scrollbar-width:none}
+  .jump button{flex:none;min-height:40px;padding:4px 12px;font-size:15px;color:var(--ink);background:var(--paper);border:3px solid var(--line);opacity:.65;cursor:pointer}
+  .jump button.on{opacity:1;background:#ffe066;box-shadow:3px 3px 0 var(--line)}
+  .jump b{font:10px "Press Start 2P",monospace;margin-left:4px}
+}
+</style>
+<header class="rail">
+  <h1 class="logo"><span id="logopin"></span>PINPIN</h1>
+  <nav class="views" aria-label="View">
+    <button class="btn ghosty" data-act="view" data-v="board">Board</button>
+    <button class="btn ghosty" data-act="view" data-v="cal">Calendar</button>
+  </nav>
+  <div class="tools">
+    <button class="btn ghosty" id="fbtn" data-act="filt" aria-label="Filters"><span id="ficon"></span><span class="ftxt">Filter</span><span id="fn"></span></button>
+    <button class="btn ghosty" id="sbtn" data-act="sound" aria-label="Sound effects"></button>
+    <button class="btn ghosty" id="setbtn" data-act="settings" aria-label="Board settings"></button>
+  </div>
+</header>
+<section class="strip" id="filters" hidden aria-label="Filters">
+  <input type="search" id="q" placeholder="Search notes…" aria-label="Search notes">
+  <div class="chips" id="fl" aria-label="Filter by label"></div>
+  <div class="chips" id="fp" aria-label="Filter by person"></div>
+  <select id="fd" aria-label="Filter by due date">
+    <option value="">Any date</option><option value="over">Overdue</option><option value="week">Due in 7 days</option><option value="none">No date</option>
+  </select>
+  <button class="btn ghosty" data-act="clearf">Clear</button>
+</section>
+<div class="sample" id="sample" hidden>These are sample notes to play with. Edit them or bin them. <button class="btn ghosty sm" data-act="nosample" aria-label="Hide this message">X</button></div>
+<nav class="jump" id="jump" aria-label="Jump to list"></nav>
+
+<style>
+.board{flex:1;min-height:0;display:flex;align-items:flex-start;gap:22px;overflow:auto;padding:28px max(2vw,14px) 26px}
+.col{flex:0 0 290px;max-height:100%;display:flex;flex-direction:column}
+.tape{position:relative;z-index:3;align-self:center;width:90%;display:flex;align-items:center;gap:8px;margin-bottom:14px;padding:8px 6px 8px 12px;color:var(--ink);background:repeating-linear-gradient(45deg,var(--tc) 0 10px,color-mix(in srgb,var(--tc) 75%,#fff) 10px 20px);transform:rotate(-1.5deg);box-shadow:3px 4px 0 rgba(0,0,0,.25)}
+.col:nth-child(even) .tape{transform:rotate(1.2deg)}
+.tape h2{flex:1;margin:0;font:12px/1.5 "Press Start 2P",monospace;overflow-wrap:anywhere}
+.rn{flex:1;min-height:36px;padding:4px 6px;font:12px "Press Start 2P",monospace}
+.count{white-space:nowrap;padding:3px 6px;font:11px "Press Start 2P",monospace;background:var(--paper);border:2px solid var(--line)}
+.col.full .count{background:var(--red);color:#fff}
+.mbtn{min-width:36px;min-height:36px;padding:6px;border:0;background:none;color:var(--ink);cursor:pointer}
+.cmenu{position:absolute;right:0;top:calc(100% + 8px);z-index:20;display:grid;gap:2px;width:230px;padding:8px;background:var(--paper);color:var(--ink);box-shadow:var(--px),6px 7px 0 1px rgba(0,0,0,.3)}
+.cmenu>button{min-height:40px;padding:8px;text-align:left;font-size:16px;background:none;border:0;cursor:pointer}
+.cmenu>button:hover{background:#ffe066}.cmenu .warn{color:#c1121f}
+.lim{display:flex;align-items:center;gap:10px;padding:4px 8px}
+.lim button{width:40px;height:36px;font:14px "Press Start 2P",monospace;background:#fff;border:2px solid var(--line);cursor:pointer}
+.cbody{flex:1;min-height:150px;overflow:hidden auto;display:flex;flex-direction:column;gap:24px;padding:22px 14px 18px;background:var(--well);outline:3px dashed rgba(0,0,0,.22);outline-offset:-3px}
+.col.full .cbody{outline-color:var(--red);background:color-mix(in srgb,var(--red) 16%,transparent)}
+.empty{margin:0;padding:12px 6px;text-align:center;font-size:16px;color:var(--muted)}
+.empty svg{opacity:.55;margin-bottom:6px}
+.cbody:has(.ph) .empty{display:none}
+.addn{align-self:flex-start;margin-top:12px}
+.nform{margin-top:12px}.nform textarea{width:100%;min-height:72px;resize:vertical}
+.addcol{flex:0 0 220px;min-height:130px;margin-top:44px;font:12px "Press Start 2P",monospace;color:var(--on);background:none;border:3px dashed var(--on);opacity:.7;cursor:pointer}
+.addcol:hover{opacity:1}
+
+.note{--r:0deg;position:relative;padding:20px 14px 12px;color:var(--ink);background:var(--nc);transform:rotate(var(--r));box-shadow:var(--px),6px 7px 0 1px rgba(0,0,0,.28);cursor:grab;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;transition:transform .15s}
+.note:hover{transform:rotate(0) translateY(-2px)}
+.pin{position:absolute;top:-15px;left:50%;transform:translateX(-50%);line-height:0}
+.note h3{margin:0 0 8px;font:600 18px/1.25 "Pixelify Sans",sans-serif;overflow-wrap:anywhere}
+.meta{display:flex;flex-wrap:wrap;align-items:center;gap:6px;font-size:14px}
+.lab,.due{padding:1px 7px;border:2px solid var(--line);white-space:nowrap}
+.lab{background:var(--c)}.due{background:rgba(255,255,255,.6)}
+.due.over{background:var(--red);color:#fff}.due.today{background:#ff922b}.due.soon{background:#ffe066}.due.ok{background:#69db7c}
+.ic{display:inline-flex;align-items:center;gap:4px}
+.avas{display:flex;margin-left:auto}.avas .ava+.ava{margin-left:-6px}
+.ava{display:inline-grid;place-items:center;width:26px;height:26px;flex:none;font:11px "Press Start 2P",monospace;color:var(--ink);background:var(--c);border:2px solid var(--line)}
+.note.isdone h3{text-decoration:line-through 3px;padding-right:64px}
+.note.isdone::after{content:"DONE";position:absolute;right:8px;top:10px;padding:5px 6px;font:12px "Press Start 2P",monospace;color:#d62828;border:3px solid #d62828;background:rgba(255,255,255,.4);transform:rotate(-14deg);opacity:.85}
+.note.hide{display:none}
+.note.ph{background:transparent;box-shadow:none;outline:3px dashed var(--on);outline-offset:-3px;opacity:.6;transform:none}
+.note.ph>*,.note.ph::after{visibility:hidden}
+.ghost{position:fixed;left:0;top:0;z-index:50;margin:0;pointer-events:none;transition:none;box-shadow:var(--px),16px 20px 0 2px rgba(0,0,0,.3)}
+body.dragging,body.dragging *{cursor:grabbing!important}
+.wiggle{animation:wig .25s steps(4)}
+@keyframes wig{50%{transform:rotate(calc(var(--r) + 3deg)) scale(1.04)}}
+.squish{animation:squish .35s ease-out}
+@keyframes squish{0%{transform:rotate(var(--r)) scale(1.12,.84)}45%{transform:rotate(var(--r)) scale(.93,1.08)}75%{transform:rotate(var(--r)) scale(1.03,.98)}100%{transform:rotate(var(--r))}}
+.flip{animation:flip .5s steps(8)}
+@keyframes flip{50%{transform:rotate(var(--r)) scaleX(0)}}
+.flip::after{animation:stamp .3s .45s both steps(4)}
+@keyframes stamp{from{transform:rotate(-14deg) scale(2.4);opacity:0}to{transform:rotate(-14deg);opacity:.85}}
+.flip .pin{animation:pop .6s .2s steps(8)}
+@keyframes pop{35%{transform:translateX(-50%) translateY(-28px) rotate(-30deg)}70%{transform:translateX(-50%) translateY(2px)}85%{transform:translateX(-50%) scaleY(.75)}}
+.bit{position:fixed;z-index:60;width:8px;height:8px;pointer-events:none;outline:2px solid var(--line)}
+@media(max-width:600px){
+  .board{scroll-snap-type:x mandatory;gap:14px;padding:22px 14px 18px}
+  .col,.addcol{flex-basis:calc(100vw - 28px);scroll-snap-align:center}
+  .addcol{margin-top:0}
+  body.dragging .board{scroll-snap-type:none}
+}
+</style>
+<section class="board" id="board" aria-label="Board"></section>
+
+<style>
+.cal{flex:1;min-height:0;overflow:auto;padding:22px max(2vw,14px) 30px}
+.calhead{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-bottom:16px}
+.calhead h2{min-width:13ch;margin:0 8px;text-align:center;font:16px/1.4 "Press Start 2P",monospace;color:var(--on)}
+.grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:8px}
+.dow{padding:4px 0;text-align:center;font:12px "Press Start 2P",monospace}
+.day{display:flex;flex-direction:column;gap:4px;min-height:118px;max-height:190px;overflow:hidden auto;padding:6px;color:var(--ink);background:var(--paper);box-shadow:var(--px)}
+.day.out{background:transparent;box-shadow:none}
+.day.tod{background:#ffe066}
+.day b{font:12px "Press Start 2P",monospace;margin-bottom:2px}
+.mini{flex:none;min-height:30px;padding:3px 6px;text-align:left;font-size:14px;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--ink);background:var(--nc);border:2px solid var(--line);cursor:pointer}
+.mini.over{box-shadow:inset 6px 0 var(--red)}.mini.today{box-shadow:inset 6px 0 #ff922b}
+.mini.isdone{text-decoration:line-through;opacity:.7}
+.nod{margin:18px 0 0;color:var(--muted)}
+.agenda{display:none}
+@media(max-width:600px){
+  .grid{gap:4px}.day{min-height:54px;padding:3px;gap:3px}.day b{font-size:10px}.dow{font-size:10px}
+  .mini{min-height:8px;height:8px;padding:0;font-size:0;border-width:1px}
+  .agenda{display:block;margin-top:18px}
+  .agenda h3{margin:16px 0 6px;font:12px "Press Start 2P",monospace;color:var(--on)}
+  .agenda .mini{display:block;width:100%;height:auto;min-height:44px;margin-bottom:6px;padding:8px 10px;font-size:16px;border-width:3px}
+}
+</style>
+<section class="cal" id="cal" hidden aria-label="Calendar"></section>
+
+<style>
+dialog{width:min(640px,94vw);max-height:90dvh;padding:0;border:0;overflow:visible;color:var(--ink);background:var(--paper);box-shadow:0 -4px var(--line),0 4px var(--line),-4px 0 var(--line),4px 0 var(--line),10px 12px 0 2px rgba(0,0,0,.35)}
+dialog::backdrop{background:rgba(20,10,4,.6)}
+.dlgin{max-height:90dvh;overflow:auto;padding:24px 22px}
+.x{position:absolute;top:-18px;right:-12px;z-index:2}
+.dh{margin:0 0 6px;font:14px "Press Start 2P",monospace}
+.lbl{display:block;margin:18px 0 6px;font:11px/1.4 "Press Start 2P",monospace}
+.ed .ttl{width:100%;font-size:21px;font-weight:700;background:var(--nc)}
+.ed textarea,.set textarea{width:100%;resize:vertical}
+.row{display:flex;flex-wrap:wrap;align-items:flex-end;gap:10px}
+.sws{display:flex;flex-wrap:wrap;gap:10px;padding-right:40px}
+.sw{width:40px;height:40px;flex:none;border:3px solid var(--line);cursor:pointer}
+.sw.on{outline:3px solid var(--line);outline-offset:3px}
+.newlab{width:150px;min-height:40px}
+.cms{display:grid;gap:2px}
+.cm{padding:8px 0;border-top:2px dashed rgba(0,0,0,.2)}.cm p{margin:2px 0 0;white-space:pre-wrap;overflow-wrap:anywhere}
+.cm small,.hint{color:#6b5a4a;font-size:15px}
+.cform{display:flex;gap:8px;margin-top:8px}.cform input{flex:1}
+.foot{display:flex;flex-wrap:wrap;justify-content:space-between;gap:10px;margin-top:22px}
+.srow{display:flex;align-items:center;gap:8px;margin-bottom:6px}.srow input:not([type]){flex:1}
+.me{display:flex;align-items:center;gap:4px;font-size:15px;white-space:nowrap}.me input{min-height:auto;width:18px;height:18px}
+.sadd{display:flex;gap:8px;margin-top:8px}.sadd input{flex:1}
+@media(max-width:600px){
+  dialog{width:100vw;max-width:100vw;height:100dvh;max-height:100dvh;margin:0;box-shadow:none}
+  .dlgin{height:100%;max-height:100dvh;padding:60px 16px 28px}
+  .x{top:8px;right:10px}
+  .row>div{flex:1 1 140px}.row select,.row input{width:100%}
+}
+.toast{position:fixed;left:50%;bottom:20px;z-index:90;max-width:90vw;padding:12px 16px;color:var(--ink);background:var(--paper);transform:translateX(-50%);box-shadow:var(--px),5px 6px 0 1px rgba(0,0,0,.3)}
+</style>
+<dialog id="dlg" aria-label="Edit note"></dialog>
+<dialog id="set" class="set" aria-label="Board settings"></dialog>
+<div class="toast" id="toast" role="status" hidden></div>
+
+<script>
+{
+const $=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>[...r.querySelectorAll(s)];
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const uid=()=>Math.random().toString(36).slice(2,10);
+const pad=n=>String(n).padStart(2,'0');
+const iso=d=>`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+const pd=s=>{const[y,m,d]=s.split('-').map(Number);return new Date(y,m-1,d)};
+const today=()=>{const d=new Date();d.setHours(0,0,0,0);return d};
+const plus=n=>{const d=today();d.setDate(d.getDate()+n);return iso(d)};
+const hash=s=>Math.abs([...String(s)].reduce((h,c)=>(h*31+c.charCodeAt(0))|0,7));
+const MON=['JAN','FEB','MAR','APR','MAY','JUN','JUL','AUG','SEP','OCT','NOV','DEC'];
+const MONTH=['January','February','March','April','May','June','July','August','September','October','November','December'];
+const NOTE=['#ffe066','#ff9ec7','#8ef0b8','#8fd3ff','#ffb35c','#c9a8ff'],NOTEN=['Lemon','Bubblegum','Mint','Sky','Tangerine','Grape'];
+const PAL=['#ff6b6b','#ffa94d','#ffd43b','#69db7c','#4dabf7','#9775fa','#f783ac','#adb5bd'];
+const PINS=[['#ff4d4d','#a82222'],['#3b82f6','#1d4ed8'],['#22c55e','#15803d'],['#a855f7','#6b21a8'],['#f59e0b','#b45309']];
+const TAPE=['#8fd3ff','#ff9ec7','#ffe066','#8ef0b8','#c9a8ff','#ffb35c'];
+const EMPTY=['Nothing pinned here. Suspicious.','All clear, boss.','Lonely cork. Pin something?','Zero notes. Teh tarik break?','Empty! Go touch grass.'];
+
+// pixel-art svg from rows of characters; map: char -> colour
+function px(rows,map,w){let r='';rows.forEach((row,y)=>[...row].forEach((ch,x)=>{if(map[ch])r+=`<rect x="${x}" y="${y}" width="1.02" height="1.02" fill="${map[ch]}"/>`}));
+  return `<svg viewBox="0 0 ${rows[0].length} ${rows.length}" width="${w}" height="${Math.round(w*rows.length/rows[0].length)}" shape-rendering="crispEdges" aria-hidden="true">${r}</svg>`}
+const PINR=['...kkkk...','..k####k..','.k#ww###k.','.k#w####k.','.k######k.','.kd####dk.','..kddddk..','...kkkk...','....kk....','....kk....','....kk....','.....k....'];
+const pinCache={};
+const pinSvg=(key,w=20)=>{const i=hash(key)%PINS.length,c=i+':'+w;return pinCache[c]??=px(PINR,{k:'#1d120a','#':PINS[i][0],d:PINS[i][1],w:'#fff'},w)};
+const K={k:'currentColor'};
+const ICON={
+  bub:px(['.kkkkkkk.','k.......k','k.k.k.k.k','k.......k','.kkkkkkk.','..kk.....','.k.......'],K,16),
+  lines:px(['kkkkkkkk','........','kkkkkk..','........','kkkkkkkk','........','kkkk....'],K,14),
+  spk:px(['....k.....','...kk..k..','kkkkk...k.','kkkkk.k.k.','kkkkk.k.k.','kkkkk...k.','...kk..k..','....k.....'],K,20),
+  mute:px(['....k.....','...kk.....','kkkkk.k..k','kkkkk..kk.','kkkkk..kk.','kkkkk.k..k','...kk.....','....k.....'],K,20),
+  dots:px(['kk.kk.kk','kk.kk.kk'],K,20),
+  funnel:px(['kkkkkkkkk','.kkkkkkk.','..kkkkk..','...kkk...','...kkk...','...kkk...','...kk....','...k.....'],K,14)
+};
+
+/* ---------- data ---------- */
+const KEY='pinpin.v1';
+// shortcut: board lives in this browser only (localStorage); swap load/save for Supabase when the team joins.
+function seed(){
+  const me=uid(),L=[['Social','#f783ac'],['Design','#4dabf7'],['Urgent','#ff6b6b'],['Admin','#ffd43b']].map(([name,color])=>({id:uid(),name,color}));
+  const c=(title,o={})=>({id:uid(),title,desc:'',due:'',color:NOTE[0],labels:[],people:[],comments:[],made:Date.now(),...o});
+  const k=[
+    c('Behind-the-scenes reel idea',{color:NOTE[1],labels:[L[0].id],desc:'Film the packing table, speed it up 4x, add a chunky 8-bit soundtrack.'}),
+    c('Pixel mascot for the next campaign',{color:NOTE[5],labels:[L[1].id]}),
+    c("Write captions for next week's posts",{due:plus(2),labels:[L[0].id],people:[me],comments:[{by:me,name:'Me',text:'Keep them short and punchy.',at:Date.now()-36e5}]}),
+    c('Book the product photo shoot',{color:NOTE[4],due:plus(-1),labels:[L[1].id,L[2].id],people:[me]}),
+    c('Refresh the brand moodboard',{color:NOTE[3],due:plus(0),labels:[L[1].id],people:[me],desc:'More colour, fewer stock photos.'}),
+    c('Renew the domain names',{color:NOTE[2],due:plus(9),labels:[L[3].id]}),
+    c('Set up the PINPIN board',{color:NOTE[2],labels:[L[3].id],people:[me]})
+  ],id=k.map(x=>x.id),col=(name,cards,o={})=>({id:uid(),name,cards,done:false,limit:0,...o});
+  return {v:1,sample:true,sound:true,me,people:[{id:me,name:'Me',color:PAL[4]}],labels:L,cards:Object.fromEntries(k.map(x=>[x.id,x])),
+    cols:[col('Ideas',[id[0],id[1]]),col('To do',[id[2],id[3],id[5]]),col('Doing',[id[4]],{limit:3}),col('Done',[id[6]],{done:true})]};
+}
+const valid=s=>!!(s&&Array.isArray(s.cols)&&s.cols.every(c=>c&&c.id&&Array.isArray(c.cards))&&s.cards&&typeof s.cards==='object'&&Array.isArray(s.labels)&&Array.isArray(s.people));
+function normalize(s){
+  for(const k of Object.values(s.cards)){k.title=String(k.title??'Untitled');k.desc=String(k.desc??'');k.due=/^\d{4}-\d\d-\d\d$/.test(k.due)?k.due:'';k.color=NOTE.includes(k.color)?k.color:NOTE[0];
+    for(const f of ['labels','people','comments'])if(!Array.isArray(k[f]))k[f]=[]}
+  const seen=new Set();
+  for(const c of s.cols){c.name=String(c.name??'List');c.limit=Math.max(0,+c.limit||0);c.done=!!c.done;c.cards=c.cards.filter(id=>s.cards[id]&&!seen.has(id)&&seen.add(id))}
+  if(!s.people.length)s.people.push({id:uid(),name:'Me',color:PAL[4]});
+  if(!s.people.some(p=>p.id===s.me))s.me=s.people[0].id;
+  s.sound=s.sound!==false;return s;
+}
+let S;try{S=JSON.parse(localStorage.getItem(KEY))}catch(e){}
+S=valid(S)?normalize(S):seed();
+let tSave;
+function save(){clearTimeout(tSave);tSave=setTimeout(()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){toast("Couldn't save in this browser. Copy a backup from settings.")}},250)}
+
+const U={view:'board',q:'',fl:new Set(),fp:new Set(),fd:'',showF:false,adding:null,focusAdd:false,renaming:null,menu:null,ed:null,calM:today()};
+U.calM.setDate(1);
+
+/* ---------- helpers ---------- */
+const colOf=id=>S.cols.find(c=>c.cards.includes(id));
+const lab=id=>S.labels.find(l=>l.id===id),per=id=>S.people.find(p=>p.id===id);
+const initials=n=>(String(n).trim().split(/\s+/).map(w=>w[0]).join('').slice(0,2)||'?').toUpperCase();
+const avaHTML=p=>`<span class="ava" style="--c:${esc(p.color)}" title="${esc(p.name)}">${esc(initials(p.name))}</span>`;
+const fmt=s=>{const d=pd(s);return `${MON[d.getMonth()]} ${d.getDate()}`};
+function dueState(k,done){if(!k.due)return'';if(done)return'ok';const d=Math.round((pd(k.due)-today())/864e5);return d<0?'over':d===0?'today':d<=2?'soon':''}
+const dueText=(k,st)=>st==='over'?'Late · '+fmt(k.due):st==='today'?'Today':fmt(k.due);
+function ago(t){const m=(Date.now()-t)/6e4;if(m<1)return'just now';if(m<60)return`${m|0}m ago`;if(m<1440)return`${m/60|0}h ago`;const d=new Date(t);return`${MON[d.getMonth()]} ${d.getDate()}`}
+function match(k){
+  const q=U.q.trim().toLowerCase();
+  if(q&&!(k.title+' '+k.desc).toLowerCase().includes(q))return false;
+  if(U.fl.size&&!k.labels.some(l=>U.fl.has(l)))return false;
+  if(U.fp.size&&!k.people.some(p=>U.fp.has(p)))return false;
+  if(U.fd==='none')return!k.due;
+  if(U.fd){if(!k.due)return false;const d=Math.round((pd(k.due)-today())/864e5);return U.fd==='over'?d<0&&!colOf(k.id)?.done:d>=0&&d<=7}
+  return true}
+const nFilters=()=>(U.q.trim()?1:0)+U.fl.size+U.fp.size+(U.fd?1:0);
+let tToast;function toast(t){const e=$('#toast');e.textContent=t;e.hidden=false;clearTimeout(tToast);tToast=setTimeout(()=>e.hidden=true,3200)}
+
+/* ---------- sound: tiny square-wave blips ---------- */
+let ac;
+function sfx(k){if(!S.sound)return;try{ac??=new(window.AudioContext||window.webkitAudioContext)();
+  const seq={pick:[[660,.05]],drop:[[170,.09]],add:[[520,.05],[780,.07]],done:[[523,.07],[659,.07],[784,.07],[1047,.16]],del:[[400,.06],[260,.08],[150,.14]]}[k];
+  let t=ac.currentTime;for(const[f,d]of seq){const o=ac.createOscillator(),g=ac.createGain();o.type='square';o.frequency.value=f;g.gain.setValueAtTime(.045,t);g.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(g).connect(ac.destination);o.start(t);o.stop(t+d);t+=d}}catch(e){}}
+
+/* ---------- render ---------- */
+const board=$('#board');
+function noteHTML(k,col){
+  const st=dueState(k,col.done),r=((hash(k.id)%7)-3)*.6;
+  const labs=k.labels.map(lab).filter(Boolean).map(l=>`<span class="lab" style="--c:${esc(l.color)}">${esc(l.name)}</span>`).join('');
+  return `<article class="note${col.done?' isdone':''}${match(k)?'':' hide'}" tabindex="0" data-id="${esc(k.id)}" style="--nc:${esc(k.color)};--r:${r}deg" aria-label="${esc(k.title)}">
+<span class="pin">${pinSvg(k.id)}</span><h3>${esc(k.title)}</h3>
+<div class="meta">${labs}${k.due?`<span class="due ${st}">${dueText(k,st)}</span>`:''}${k.desc?`<span class="ic" title="Has notes">${ICON.lines}</span>`:''}${k.comments.length?`<span class="ic" title="Comments">${ICON.bub}${k.comments.length}</span>`:''}<span class="avas">${k.people.map(per).filter(Boolean).map(avaHTML).join('')}</span></div></article>`}
+const menuHTML=c=>`<div class="cmenu" role="menu">
+<button data-act="rename">Rename list</button>
+<button data-act="toggledone">${c.done?'Unmark as done list':'Make this the done list'}</button>
+<div class="lim">Limit <button data-act="lim" data-d="-1" aria-label="Lower limit">-</button><b>${c.limit||'off'}</b><button data-act="lim" data-d="1" aria-label="Raise limit">+</button></div>
+<button data-act="delcol" class="warn">Delete list</button></div>`;
+function colHTML(c,i){
+  const ks=c.cards.map(id=>S.cards[id]).filter(Boolean),full=c.limit>0&&ks.length>c.limit,anyShown=ks.some(match);
+  return `<section class="col${full?' full':''}" data-col="${esc(c.id)}">
+<div class="tape" style="--tc:${TAPE[i%TAPE.length]}">
+${U.renaming===c.id?`<input class="rn" value="${esc(c.name)}" aria-label="List name">`:`<h2>${esc(c.name)}</h2>`}
+<span class="count" title="${full?'Over the limit':'Notes'}">${ks.length}${c.limit?'/'+c.limit:''}${full?' FULL':''}</span>
+<button class="mbtn" data-act="cmenu" aria-label="Options for ${esc(c.name)}" aria-expanded="${U.menu===c.id}">${ICON.dots}</button>
+${U.menu===c.id?menuHTML(c):''}</div>
+<div class="cbody" data-col="${esc(c.id)}">${ks.map(k=>noteHTML(k,c)).join('')}${anyShown?'':`<p class="empty">${pinSvg('empty',28)}<br>${ks.length?'Nothing here matches the filter.':EMPTY[hash(c.id)%EMPTY.length]}</p>`}</div>
+${U.adding===c.id?`<form class="nform"><textarea aria-label="New note" placeholder="What needs doing? Enter to pin."></textarea><div><button class="btn">Pin it</button><button type="button" class="btn ghosty" data-act="canceladd">Cancel</button></div></form>`:`<button class="btn ghosty addn" data-act="add">+ Note</button>`}
+</section>`}
+function renderBoard(){
+  const ys={};$$('.cbody',board).forEach(b=>ys[b.dataset.col]=b.scrollTop);
+  board.innerHTML=S.cols.map(colHTML).join('')+'<button class="addcol" data-act="addcol">+ New list</button>';
+  $$('.cbody',board).forEach(b=>b.scrollTop=ys[b.dataset.col]||0);
+  $('#jump').innerHTML=S.cols.map((c,i)=>`<button data-act="jump" data-i="${i}">${esc(c.name)}<b>${c.cards.length}</b></button>`).join('')+`<button data-act="jump" data-i="${S.cols.length}">+ List</button>`;
+  syncJump();
+  const rn=$('.rn',board);if(rn){rn.focus();rn.select()}
+  if(U.focusAdd){U.focusAdd=false;$('.nform textarea',board)?.focus()}
+}
+function renderCal(){
+  const y=U.calM.getFullYear(),mo=U.calM.getMonth(),start=(new Date(y,mo,1).getDay()+6)%7,days=new Date(y,mo+1,0).getDate(),by={};let nod=0;
+  for(const c of S.cols)for(const id of c.cards){const k=S.cards[id];if(!k||!match(k))continue;if(!k.due){nod++;continue}(by[k.due]??=[]).push([k,c])}
+  const t=iso(today());let cells='';
+  for(let i=0;i<Math.ceil((start+days)/7)*7;i++){const d=i-start+1;if(d<1||d>days){cells+='<div class="day out" aria-hidden="true"></div>';continue}
+    const key=`${y}-${pad(mo+1)}-${pad(d)}`;
+    cells+=`<div class="day${key===t?' tod':''}"><b>${d}</b>${(by[key]||[]).map(([k,c])=>`<button class="mini ${dueState(k,c.done)}${c.done?' isdone':''}" data-open="${esc(k.id)}" style="--nc:${esc(k.color)}" title="${esc(k.title)}">${esc(k.title)}</button>`).join('')}</div>`}
+  $('#cal').innerHTML=`<div class="calhead"><button class="btn ghosty" data-act="mon" data-d="-1" aria-label="Previous month">&lt;</button><h2>${MONTH[mo]} ${y}</h2><button class="btn ghosty" data-act="mon" data-d="1" aria-label="Next month">&gt;</button><button class="btn ghosty" data-act="mon" data-d="0">Today</button></div>
+<div class="grid">${['MO','TU','WE','TH','FR','SA','SU'].map(d=>`<div class="dow">${d}</div>`).join('')}${cells}</div>
+<p class="nod">${nod?`${nod} shown note${nod>1?'s have':' has'} no date yet. Open ${nod>1?'them':'it'} on the board to set one.`:'Every shown note has a date.'}</p>
+<div class="agenda">${Object.keys(by).filter(k=>k.startsWith(`${y}-${pad(mo+1)}-`)).sort().map(k=>`<h3>${['SUN','MON','TUE','WED','THU','FRI','SAT'][pd(k).getDay()]} ${pd(k).getDate()}${k===t?' · TODAY':''}</h3>${by[k].map(([x,c])=>`<button class="mini ${dueState(x,c.done)}${c.done?' isdone':''}" data-open="${esc(x.id)}" style="--nc:${esc(x.color)}">${esc(x.title)}</button>`).join('')}`).join('')||'<p class="nod">No dated notes this month.</p>'}</div>`}
+// phone: highlight the list currently snapped into view
+function syncJump(){const k=board.children,step=(k[1]?.offsetLeft-k[0]?.offsetLeft)||1,i=Math.round(board.scrollLeft/step);
+  $$('#jump button').forEach((b,j)=>{b.classList.toggle('on',j===i);if(j===i&&b.offsetParent)b.scrollIntoView({block:'nearest',inline:'nearest'})})}
+let tJump;board.addEventListener('scroll',()=>{clearTimeout(tJump);tJump=setTimeout(syncJump,80)},{passive:true});
+const renderView=()=>U.view==='board'?renderBoard():renderCal();
+let tView;const laterView=()=>{clearTimeout(tView);tView=setTimeout(renderView,150)};
+function renderFilters(){
+  $('#fl').innerHTML=S.labels.map(l=>`<button class="chip${U.fl.has(l.id)?' on':''}" style="--c:${esc(l.color)}" data-act="fl" data-id="${esc(l.id)}" aria-pressed="${U.fl.has(l.id)}">${esc(l.name)}</button>`).join('');
+  $('#fp').innerHTML=S.people.map(p=>`<button class="chip${U.fp.has(p.id)?' on':''}" style="--c:${esc(p.color)}" data-act="fp" data-id="${esc(p.id)}" aria-pressed="${U.fp.has(p.id)}">${avaHTML(p)}${esc(p.name)}</button>`).join('')}
+function render(){
+  board.hidden=$('#jump').hidden=U.view!=='board';$('#cal').hidden=U.view!=='cal';
+  $$('[data-act=view]').forEach(b=>{b.classList.toggle('on',b.dataset.v===U.view);b.setAttribute('aria-pressed',b.dataset.v===U.view)});
+  $('#fbtn').classList.toggle('on',U.showF);$('#fbtn').setAttribute('aria-expanded',U.showF);
+  $('#fn').textContent=nFilters()?'·'+nFilters():'';
+  $('#filters').hidden=!U.showF;renderFilters();
+  $('#sbtn').innerHTML=S.sound?ICON.spk:ICON.mute;$('#sbtn').setAttribute('aria-pressed',S.sound);
+  $('#sample').hidden=!S.sample;
+  renderView()}
+
+/* ---------- note editor ---------- */
+const dlg=$('#dlg'),setD=$('#set');
+function edHTML(){
+  const k=S.cards[U.ed],col=colOf(k.id);
+  return `<button class="btn ghosty x" data-act="close" aria-label="Close">X</button><div class="dlgin ed" style="--nc:${esc(k.color)}">
+<div class="sws" role="group" aria-label="Note colour">${NOTE.map((c,i)=>`<button class="sw${c===k.color?' on':''}" style="background:${c}" data-act="ncolor" data-c="${c}" aria-label="${NOTEN[i]}" aria-pressed="${c===k.color}"></button>`).join('')}</div>
+<label class="lbl" for="et">Title</label><input id="et" class="ttl" data-f="title" value="${esc(k.title)}">
+<div class="row"><div><label class="lbl" for="ec">List</label><select id="ec" data-f="col">${S.cols.map(c=>`<option value="${esc(c.id)}"${c===col?' selected':''}>${esc(c.name)}</option>`).join('')}</select></div>
+<div><label class="lbl" for="edue">Due</label><input id="edue" type="date" data-f="due" value="${esc(k.due)}"></div>${k.due?'<button class="btn ghosty" data-act="nodue">Clear date</button>':''}</div>
+<span class="lbl">Labels</span><div class="chips">${S.labels.map(l=>{const on=k.labels.includes(l.id);return`<button class="chip${on?' on':''}" style="--c:${esc(l.color)}" data-act="tlab" data-id="${esc(l.id)}" aria-pressed="${on}">${esc(l.name)}</button>`}).join('')}<input class="newlab" placeholder="+ new label" aria-label="New label name, press Enter"></div>
+<span class="lbl">People</span><div class="chips">${S.people.map(p=>{const on=k.people.includes(p.id);return`<button class="chip${on?' on':''}" style="--c:${esc(p.color)}" data-act="tper" data-id="${esc(p.id)}" aria-pressed="${on}">${avaHTML(p)}${esc(p.name)}</button>`}).join('')}</div>
+<label class="lbl" for="eds">Notes</label><textarea id="eds" data-f="desc" rows="4" placeholder="Details, links, brain dump…">${esc(k.desc)}</textarea>
+<span class="lbl">Comments</span><div class="cms">${k.comments.map(c=>`<div class="cm"><b>${esc(c.name)}</b> <small>${ago(c.at)}</small><p>${esc(c.text)}</p></div>`).join('')||'<p class="hint">No comments yet.</p>'}</div>
+<form class="cform"><input aria-label="Write a comment" placeholder="Write a comment…"><button class="btn">Post</button></form>
+<div class="foot"><button class="btn danger" data-act="delcard">Bin note</button><button class="btn" data-act="close">Done</button></div></div>`}
+function rerender(d,html){const s=$('.dlgin',d)?.scrollTop||0;d.innerHTML=html();$('.dlgin',d).scrollTop=s}
+function openCard(id){if(!S.cards[id])return;U.ed=id;dlg.innerHTML=edHTML();if(!dlg.open)dlg.showModal();$('#et').focus()}
+dlg.addEventListener('close',()=>{const k=S.cards[U.ed];if(k&&!k.title.trim()){k.title='Untitled';save()}U.ed=null;renderView()});
+function moveTo(k,to){const from=colOf(k.id);if(!to||from===to)return;from.cards=from.cards.filter(x=>x!==k.id);to.cards.push(k.id);sfx(to.done&&!from.done?'done':'drop');save();laterView()}
+
+/* ---------- settings ---------- */
+function setHTML(){return `<button class="btn ghosty x" data-act="close" aria-label="Close">X</button><div class="dlgin">
+<h2 class="dh">Board settings</h2>
+<span class="lbl">People</span>${S.people.map(p=>`<div class="srow">${avaHTML(p)}<input data-pn="${esc(p.id)}" value="${esc(p.name)}" aria-label="Name"><label class="me"><input type="radio" name="me" value="${esc(p.id)}"${p.id===S.me?' checked':''}>me</label>${p.id===S.me?'':`<button class="btn ghosty sm" data-act="delper" data-id="${esc(p.id)}" aria-label="Remove ${esc(p.name)}">X</button>`}</div>`).join('')}
+<form class="sadd" data-kind="per"><input placeholder="Add a person" aria-label="New person name"><button class="btn">Add</button></form>
+<span class="lbl">Labels</span>${S.labels.map(l=>`<div class="srow"><button class="sw" style="background:${esc(l.color)}" data-act="lcolor" data-id="${esc(l.id)}" aria-label="Change colour of ${esc(l.name)}"></button><input data-ln="${esc(l.id)}" value="${esc(l.name)}" aria-label="Label name"><button class="btn ghosty sm" data-act="dellab" data-id="${esc(l.id)}" aria-label="Delete label ${esc(l.name)}">X</button></div>`).join('')}
+<form class="sadd" data-kind="lab"><input placeholder="Add a label" aria-label="New label name"><button class="btn">Add</button></form>
+<span class="lbl">Backup</span><p class="hint">Your board lives in this browser only. Copy a backup now and then; paste it here or load the file to restore.</p>
+<div class="row"><button class="btn" data-act="copy">Copy backup</button><label class="btn ghosty">Load file<input type="file" id="rf" accept=".json,.txt,application/json" hidden></label></div>
+<textarea id="rt" rows="3" placeholder="…or paste a backup here" aria-label="Paste a backup"></textarea>
+<div class="row"><button class="btn ghosty" data-act="restore">Restore backup</button><button class="btn danger" data-act="reset">Clear the board</button></div></div>`}
+setD.addEventListener('close',render);
+// two-click confirm: first click arms the button, second does it
+const armed=(b,txt)=>{if(b.dataset.armed)return true;b.dataset.armed=1;b.textContent=txt;return false};
+
+/* ---------- clicks ---------- */
+let justDragged=false;
+document.addEventListener('click',e=>{
+  if(e.target.tagName==='DIALOG'){e.target.close();return}
+  const b=e.target.closest('[data-act]'),a=b?.dataset.act;
+  if(U.menu&&!e.target.closest('.cmenu')&&a!=='cmenu'){U.menu=null;if(!b){renderBoard();return}}
+  const op=e.target.closest('[data-open]');if(op){openCard(op.dataset.open);return}
+  if(!b){const n=e.target.closest('#board .note');if(n&&!justDragged)openCard(n.dataset.id);return}
+  const colId=b.closest('[data-col]')?.dataset.col,col=S.cols.find(c=>c.id===colId),k=S.cards[U.ed],id=b.dataset.id;
+  const tog=(arr,v)=>arr.includes(v)?arr.filter(x=>x!==v):[...arr,v];
+  switch(a){
+    case'view':U.view=b.dataset.v;render();break;
+    case'jump':board.children[+b.dataset.i]?.scrollIntoView({behavior:'smooth',inline:'center',block:'nearest'});break;
+    case'filt':U.showF=!U.showF;render();if(U.showF)$('#q').focus();break;
+    case'sound':S.sound=!S.sound;save();render();sfx('add');break;
+    case'settings':setD.innerHTML=setHTML();setD.showModal();break;
+    case'nosample':S.sample=false;save();render();break;
+    case'clearf':U.q='';$('#q').value='';U.fl.clear();U.fp.clear();U.fd='';$('#fd').value='';render();break;
+    case'fl':case'fp':{const s=U[a];s.has(id)?s.delete(id):s.add(id);render();break}
+    case'add':U.adding=colId;U.focusAdd=true;renderBoard();break;
+    case'canceladd':U.adding=null;renderBoard();break;
+    case'addcol':{const c={id:uid(),name:'New list',cards:[],done:false,limit:0};S.cols.push(c);U.renaming=c.id;save();renderBoard();board.scrollLeft=board.scrollWidth;break}
+    case'cmenu':U.menu=U.menu===colId?null:colId;renderBoard();break;
+    case'rename':U.menu=null;U.renaming=colId;renderBoard();break;
+    case'toggledone':col.done=!col.done;save();renderBoard();break;
+    case'lim':col.limit=Math.max(0,col.limit+ +b.dataset.d);save();renderBoard();break;
+    case'delcol':if(!armed(b,col.cards.length?`Sure? Bins ${col.cards.length} note${col.cards.length>1?'s':''}`:'Sure?'))break;
+      col.cards.forEach(x=>delete S.cards[x]);S.cols=S.cols.filter(c=>c!==col);U.menu=null;sfx('del');save();renderBoard();break;
+    case'mon':{const d=+b.dataset.d;U.calM=d?new Date(U.calM.getFullYear(),U.calM.getMonth()+d,1):(t=>(t.setDate(1),t))(today());renderCal();break}
+    case'close':b.closest('dialog').close();break;
+    case'ncolor':k.color=b.dataset.c;save();rerender(dlg,edHTML);laterView();break;
+    case'nodue':k.due='';save();rerender(dlg,edHTML);laterView();break;
+    case'tlab':k.labels=tog(k.labels,id);save();rerender(dlg,edHTML);laterView();break;
+    case'tper':k.people=tog(k.people,id);save();rerender(dlg,edHTML);laterView();break;
+    case'delcard':if(!armed(b,'Sure? Click again'))break;colOf(k.id).cards=colOf(k.id).cards.filter(x=>x!==k.id);delete S.cards[k.id];U.ed=null;sfx('del');save();dlg.close();break;
+    case'delper':S.people=S.people.filter(p=>p.id!==id);Object.values(S.cards).forEach(c=>c.people=c.people.filter(x=>x!==id));U.fp.delete(id);save();rerender(setD,setHTML);break;
+    case'dellab':S.labels=S.labels.filter(l=>l.id!==id);Object.values(S.cards).forEach(c=>c.labels=c.labels.filter(x=>x!==id));U.fl.delete(id);save();rerender(setD,setHTML);break;
+    case'lcolor':{const l=lab(id);l.color=PAL[(PAL.indexOf(l.color)+1)%PAL.length];save();rerender(setD,setHTML);break}
+    case'copy':{const j=JSON.stringify(S),fall=()=>{$('#rt').value=j;$('#rt').select();toast('Copying is blocked here. The backup is in the box below: copy it yourself.')};
+      try{navigator.clipboard.writeText(j).then(()=>toast('Backup copied. Paste it somewhere safe.'),fall)}catch(err){fall()}break}
+    case'restore':{let s;try{s=JSON.parse($('#rt').value)}catch(err){}
+      if(!valid(s)){toast("That doesn't look like a PINPIN backup.");break}
+      if(!armed(b,'Sure? This replaces the board'))break;
+      S=normalize(s);U.fl.clear();U.fp.clear();save();setD.close();toast('Board restored.');break}
+    case'reset':if(!armed(b,'Sure? Every note goes'))break;
+      S.cards={};S.sample=false;S.cols=['To do','Doing','Done'].map((n,i)=>({id:uid(),name:n,cards:[],done:i===2,limit:0}));save();setD.close();toast('Fresh cork. Pin away.');break;
+  }
+});
+
+/* ---------- typing ---------- */
+document.addEventListener('input',e=>{
+  const t=e.target,k=S.cards[U.ed];
+  if(t.id==='q'){U.q=t.value;$('#fn').textContent=nFilters()?'·'+nFilters():'';laterView();return}
+  if(k&&(t.dataset.f==='title'||t.dataset.f==='desc')){k[t.dataset.f]=t.value;save();laterView();return}
+  if(t.dataset.pn){per(t.dataset.pn).name=t.value;save();return}
+  if(t.dataset.ln){lab(t.dataset.ln).name=t.value;save()}
+});
+document.addEventListener('change',e=>{
+  const t=e.target,k=S.cards[U.ed];
+  if(t.id==='fd'){U.fd=t.value;render();return}
+  if(k&&t.dataset.f==='due'){k.due=t.value;save();rerender(dlg,edHTML);laterView();return}
+  if(k&&t.dataset.f==='col'){moveTo(k,S.cols.find(c=>c.id===t.value));return}
+  if(t.name==='me'){S.me=t.value;save();rerender(setD,setHTML);return}
+  if(t.id==='rf'&&t.files[0])t.files[0].text().then(x=>{$('#rt').value=x;toast('Backup loaded. Press Restore backup.')})
+});
+document.addEventListener('submit',e=>{
+  e.preventDefault();const f=e.target,v=(f.querySelector('textarea,input')?.value||'').trim();if(!v)return;
+  if(f.classList.contains('nform')){const col=S.cols.find(c=>c.id===f.closest('[data-col]').dataset.col),id=uid();
+    S.cards[id]={id,title:v,desc:'',due:'',color:NOTE[hash(id)%NOTE.length],labels:[],people:[],comments:[],made:Date.now()};col.cards.push(id);save();sfx('add');
+    U.focusAdd=true;renderBoard();const n=$(`#board .note[data-id="${id}"]`);n?.classList.add('squish');n?.scrollIntoView({block:'nearest'});
+    if(n?.classList.contains('hide'))toast('Pinned, but the filter is hiding it.');return}
+  if(f.classList.contains('cform')){const k=S.cards[U.ed];k.comments.push({by:S.me,name:per(S.me)?.name||'Me',text:v,at:Date.now()});save();rerender(dlg,edHTML);$('.dlgin',dlg).scrollTop=1e6;$('.cform input',dlg).focus();laterView();return}
+  if(f.classList.contains('sadd')){const kind=f.dataset.kind,arr=kind==='per'?S.people:S.labels;arr.push({id:uid(),name:v,color:PAL[(arr.length*3)%PAL.length]});save();rerender(setD,setHTML);$(`.sadd[data-kind=${kind}] input`,setD).focus()}
+});
+document.addEventListener('keydown',e=>{
+  const t=e.target;
+  if(t.classList.contains('rn')){if(e.key==='Enter')t.blur();if(e.key==='Escape'){t.value=S.cols.find(c=>c.id===U.renaming)?.name||t.value;t.blur()}return}
+  if(t.matches('.nform textarea')){if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();t.form.requestSubmit()}if(e.key==='Escape'){U.adding=null;renderBoard()}return}
+  if(t.classList.contains('newlab')&&e.key==='Enter'){e.preventDefault();const v=t.value.trim();if(!v)return;const k=S.cards[U.ed],l={id:uid(),name:v,color:PAL[(S.labels.length*3)%PAL.length]};
+    S.labels.push(l);k.labels.push(l.id);save();rerender(dlg,edHTML);$('.newlab',dlg).focus();laterView();return}
+  if(t.classList.contains('note')&&(e.key==='Enter'||e.key===' ')){e.preventDefault();openCard(t.dataset.id);return}
+  if(e.key==='Escape'&&U.menu){U.menu=null;renderBoard()}
+});
+document.addEventListener('focusout',e=>{if(!e.target.classList.contains('rn'))return;const c=S.cols.find(c=>c.id===U.renaming);if(c){c.name=e.target.value.trim()||c.name;save()}U.renaming=null;renderBoard()});
+
+/* ---------- drag & drop (pointer events: mouse drags at once, touch needs a short hold so the board can still scroll) ---------- */
+let D=null;
+board.addEventListener('pointerdown',e=>{
+  const n=e.target.closest('.note');if(!n||e.button>0||e.target.closest('button,input,textarea,select'))return;
+  D={id:n.dataset.id,el:n,x:e.clientX,y:e.clientY,p:{x:e.clientX,y:e.clientY},pid:e.pointerId,ready:e.pointerType==='mouse',on:false};
+  if(!D.ready)D.timer=setTimeout(()=>{if(D&&!D.on){D.ready=true;n.classList.add('wiggle');navigator.vibrate?.(15)}},230);
+});
+addEventListener('pointermove',e=>{
+  if(!D||e.pointerId!==D.pid)return;D.p={x:e.clientX,y:e.clientY};
+  if(!D.on){if(Math.hypot(e.clientX-D.x,e.clientY-D.y)<6)return;if(!D.ready){clearTimeout(D.timer);D=null;return}start()}
+  D.g.style.transform=`translate(${e.clientX-D.ox}px,${e.clientY-D.oy}px) rotate(5deg) scale(1.04)`;
+});
+addEventListener('pointerup',e=>{if(D&&e.pointerId===D.pid)end(false)});
+addEventListener('pointercancel',e=>{if(D&&e.pointerId===D.pid)end(true)});
+document.addEventListener('touchmove',e=>{if(D&&D.ready)e.preventDefault()},{passive:false});
+board.addEventListener('contextmenu',e=>{if(e.target.closest('.note'))e.preventDefault()});
+function start(){
+  const n=D.el,r=n.getBoundingClientRect(),g=n.cloneNode(true);
+  D.ox=D.x-r.left;D.oy=D.y-r.top;
+  g.classList.remove('wiggle','squish','flip');g.classList.add('ghost');g.removeAttribute('tabindex');g.setAttribute('aria-hidden','true');g.style.width=n.offsetWidth+'px';
+  document.body.append(g);D.g=g;n.classList.remove('wiggle');n.classList.add('ph');D.on=true;
+  document.body.classList.add('dragging');sfx('pick');requestAnimationFrame(tick);
+}
+function place(){
+  const{x,y}=D.p,body=document.elementFromPoint(x,y)?.closest('.col')?.querySelector('.cbody');if(!body)return;D.body=body;
+  let before=null;for(const n of body.querySelectorAll('.note:not(.ph):not(.hide)')){const b=n.getBoundingClientRect();if(y<b.top+b.height/2){before=n;break}}
+  const ref=before||body.querySelector('.empty');
+  if(D.el.parentNode!==body||D.el.nextElementSibling!==ref)body.insertBefore(D.el,ref);
+}
+function tick(){
+  if(!D?.on)return;const b=board.getBoundingClientRect(),{x,y}=D.p;
+  if(x<b.left+60)board.scrollLeft-=14;else if(x>b.right-60)board.scrollLeft+=14;
+  if(D.body){const r=D.body.getBoundingClientRect();if(y<r.top+40)D.body.scrollTop-=10;else if(y>r.bottom-40)D.body.scrollTop+=10}
+  place();requestAnimationFrame(tick);
+}
+function end(cancel){
+  const d=D;D=null;clearTimeout(d.timer);d.el.classList.remove('wiggle');if(!d.on)return;
+  justDragged=true;setTimeout(()=>justDragged=false,60);
+  d.g.remove();document.body.classList.remove('dragging');
+  const body=d.el.closest('.cbody'),from=colOf(d.id),to=S.cols.find(c=>c.id===body?.dataset.col);
+  const moved=!cancel&&to;
+  if(moved){const order=[...body.querySelectorAll('.note')].map(n=>n.dataset.id);from.cards=from.cards.filter(x=>x!==d.id);to.cards=order;save()}
+  renderBoard();
+  const el=$(`#board .note[data-id="${CSS.escape(d.id)}"]`);if(!el)return;
+  if(moved&&to.done&&!from.done)celebrate(el);else{el.classList.add('squish');sfx('drop')}
+}
+function celebrate(el){
+  el.classList.add('flip');sfx('done');if(matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+  const r=el.getBoundingClientRect(),cx=r.left+r.width/2,cy=r.top+8,cols=[...NOTE,'#ff4d4d'];
+  for(let i=0;i<24;i++){const b=document.createElement('i');b.className='bit';b.style.cssText=`left:${cx}px;top:${cy}px;background:${cols[i%cols.length]}`;document.body.append(b);
+    const a=Math.random()*Math.PI*2,v=60+Math.random()*100;
+    b.animate([{transform:'translate(0,0)'},{transform:`translate(${Math.cos(a)*v}px,${Math.sin(a)*v-50}px) rotate(90deg)`,offset:.45},{transform:`translate(${Math.cos(a)*v*1.3}px,${Math.sin(a)*v+140}px) rotate(180deg)`,opacity:0}],{duration:900+Math.random()*400,easing:'steps(14)'}).onfinish=()=>b.remove()}
+}
+
+/* ---------- boot ---------- */
+{const c=document.createElement('canvas');c.width=c.height=48;const x=c.getContext('2d');
+  for(let i=0;i<2304;i++){const r=Math.random();if(r<.17){x.fillStyle=r<.1?'rgba(0,0,0,.14)':'rgba(255,255,255,.1)';x.fillRect(i%48,i/48|0,1,1)}}
+  document.body.style.setProperty('--tex',`url(${c.toDataURL()})`)}
+$('#logopin').innerHTML=pinSvg('logo',26);$('#ficon').innerHTML=ICON.funnel;$('#setbtn').innerHTML=ICON.dots;
+render();
+}
+</script>
+</body>
+</html>
