@@ -73,7 +73,7 @@ input[type=date]{cursor:pointer}
   </nav>
   <div class="tools">
     <a class="btn ghosty" id="ccl" href="https://fruitynuttybompipi.github.io/content-calendar/" target="_blank" rel="noopener" aria-label="Content Calendar (opens in a new tab)"><span id="ccicon"></span><span class="ftxt">Content Calendar</span></a>
-    <button class="btn ghosty" id="abtn" data-act="view" data-v="alerts" aria-label="Alerts"><span id="aicon"></span><span id="ann"></span></button>
+    <button class="btn ghosty" id="abtn" data-act="bell" aria-label="Alerts" aria-expanded="false" aria-controls="apop"><span id="aicon"></span><span id="ann"></span></button>
     <button class="btn ghosty" id="fbtn" data-act="filt" aria-label="Filters"><span id="ficon"></span><span class="ftxt">Filter</span><span id="fn"></span></button>
     <button class="btn ghosty" id="cbtn" data-act="report" aria-label="Copy progress update"><span id="cicon"></span><span class="ftxt">Copy</span></button>
     <button class="btn ghosty" id="setbtn" data-act="settings" aria-label="Board settings"></button>
@@ -233,15 +233,16 @@ body.dragging,body.dragging *{cursor:grabbing!important}
 <section class="lvwrap" id="leave" hidden aria-label="On leave"></section>
 <style>
 #ann:empty{display:none}#ann{padding:2px 5px;font:10px "Press Start 2P",monospace;color:#fff;background:var(--red)}
-.ahead{display:flex;flex-wrap:wrap;align-items:center;gap:8px;max-width:760px;margin-bottom:14px}.ahead .lh{margin:0 auto 0 0}
-.alist{display:grid;gap:10px;max-width:760px;margin:0;padding:0;list-style:none}
-.alit{display:flex;align-items:center;gap:12px;width:100%;min-height:56px;padding:10px 12px;text-align:left;font-size:16px;color:var(--ink);background:var(--paper);border:0;box-shadow:var(--px);cursor:pointer;opacity:.7}
-.alit.new{opacity:1;background:#fff;box-shadow:var(--px),inset 7px 0 var(--red)}
+.apop{position:fixed;top:72px;right:max(2vw,12px);z-index:60;width:min(430px,calc(100vw - 24px));max-height:min(72dvh,600px);overflow:auto;padding:14px;color:var(--ink);background:var(--paper);box-shadow:var(--px),8px 9px 0 1px rgba(0,0,0,.35)}
+.ahead{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-bottom:12px}.ahead .dh{margin:0 auto 0 0}
+.alist{display:grid;gap:8px;margin:0;padding:0;list-style:none}.apop .nope{margin:0;color:#6b5a4a}
+.alit{display:flex;align-items:center;gap:12px;width:100%;min-height:52px;padding:8px 10px;text-align:left;font-size:15px;color:var(--ink);background:#f4ead3;border:2px solid var(--line);cursor:pointer;opacity:.75}
+.alit.new{opacity:1;background:#fff;box-shadow:inset 6px 0 var(--red)}
 .alit small{display:block;font-size:14px;color:#6b5a4a}
 .ai{flex:none;display:grid;place-items:center;width:36px;height:36px;font:11px "Press Start 2P",monospace;border:2px solid var(--line)}
 .ai.soon{background:#ffe066}.ai.tag,.ai.weekly{background:#c9a8ff}.ai.cm{background:#8ef0b8}.ai.done{background:#69db7c}.ai.wip{background:#ffb35c}.ai.late{color:#fff;background:var(--red)}.ai.stale{background:#ced4da}.ai.leave{background:#8fd3ff}
 </style>
-<section class="lvwrap" id="alerts" hidden aria-label="Alerts"></section>
+<div class="apop" id="apop" role="dialog" aria-label="Alerts" hidden></div>
 
 <style>
 dialog{width:min(640px,94vw);max-height:90dvh;padding:0;border:0;overflow:visible;color:var(--ink);background:var(--paper);box-shadow:0 -4px var(--line),0 4px var(--line),-4px 0 var(--line),4px 0 var(--line),10px 12px 0 2px rgba(0,0,0,.35)}
@@ -376,7 +377,7 @@ let tSave;
 function save(){if(REMOTE){if(base){dirty=true;clearTimeout(tSync);tSync=setTimeout(sync,400)}return}
   clearTimeout(tSave);tSave=setTimeout(()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){toast("Couldn't save in this browser. Copy a backup from settings.")}},250)}
 
-const U={view:'board',q:'',fl:new Set(),fp:new Set(),fd:'',showF:false,isNew:false,tried:false,arch:false,lf:{person:'',type:'AL',half:'',from:'',to:'',reason:''},justPinned:null,renaming:null,menu:null,ed:null,calM:today()};
+const U={view:'board',q:'',fl:new Set(),fp:new Set(),fd:'',showF:false,isNew:false,tried:false,arch:false,bell:false,lf:{person:'',type:'AL',half:'',from:'',to:'',reason:''},justPinned:null,renaming:null,menu:null,ed:null,calM:today()};
 U.calM.setDate(1);
 
 /* ---------- helpers ---------- */
@@ -570,7 +571,8 @@ function alerts(){
   return out.sort((a,b)=>b.at-a.at)}
 const AI={soon:()=>ICON.clock,late:()=>'!',stale:()=>'Zz',leave:()=>'LV',tag:()=>'@',cm:()=>ICON.bub,done:()=>'OK',wip:()=>'++',weekly:()=>ICON.clip};
 function renderAlerts(){const A=alerts(),pop='Notification' in window&&Notification.permission==='default';
-  $('#alerts').innerHTML=`<div class="ahead"><h2 class="lh">Alerts</h2>${A.some(a=>!seen.has(a.key))?'<button class="btn ghosty sm" data-act="readall">Mark all read</button>':''}${pop?'<button class="btn ghosty sm" data-act="popups">Pop-up alerts</button>':''}</div>
+  const box=$('#apop');box.style.top=$('.rail').getBoundingClientRect().bottom+8+'px';
+  box.innerHTML=`<div class="ahead"><h2 class="dh">Alerts</h2>${A.some(a=>!seen.has(a.key))?'<button class="btn ghosty sm" data-act="readall">Read all</button>':''}${pop?'<button class="btn ghosty sm" data-act="popups">Pop-up alerts</button>':''}</div>
 <ul class="alist">${A.map(a=>`<li><button class="alit${seen.has(a.key)?'':' new'}" data-act="alert" data-k="${esc(a.key)}" data-go="${esc(a.id||a.go)}"><span class="ai ${a.kind}">${AI[a.kind]()}</span><span>${esc(a.text)}<small>${ago(a.at)}</small></span></button></li>`).join('')||'<p class="nope">All quiet. Nothing needs you.</p>'}</ul>`}
 // bell count, and a system pop-up for new ones while PINPIN is open in the background
 let popped=null;
@@ -578,14 +580,14 @@ function updBell(){const A=alerts(),un=A.filter(a=>!seen.has(a.key));$('#ann').t
   if(popped)for(const a of un)if(!popped.has(a.key)){popped.add(a.key);try{if(Notification.permission==='granted'&&document.hidden)new Notification('PINPIN',{body:a.text,icon:'icon-192.png',tag:a.key})}catch(e){}}
   popped??=new Set(un.map(a=>a.key))}
 setInterval(updBell,6e4);
-const renderView=()=>U.view==='board'?renderBoard():U.view==='cal'?renderCal():U.view==='leave'?renderLeave():renderAlerts();
+const renderView=()=>U.view==='board'?renderBoard():U.view==='cal'?renderCal():renderLeave();
 let tView;const laterView=()=>{clearTimeout(tView);tView=setTimeout(renderView,150)};
 function renderFilters(){
   $('#farch').classList.toggle('on',U.arch);$('#farch').setAttribute('aria-pressed',U.arch);
   $('#fl').innerHTML=S.labels.map(l=>`<button class="chip${U.fl.has(l.id)?' on':''}" style="--c:${esc(l.color)}" data-act="fl" data-id="${esc(l.id)}" aria-pressed="${U.fl.has(l.id)}">${esc(l.name)}</button>`).join('');
   $('#fp').innerHTML=S.people.map(p=>`<button class="chip${U.fp.has(p.id)?' on':''}" style="--c:${esc(p.color)}" data-act="fp" data-id="${esc(p.id)}" aria-pressed="${U.fp.has(p.id)}">${avaHTML(p)}${esc(p.name)}</button>`).join('')}
 function render(){
-  board.hidden=$('#jump').hidden=U.view!=='board';$('#cal').hidden=U.view!=='cal';$('#leave').hidden=U.view!=='leave';$('#alerts').hidden=U.view!=='alerts';$('#abtn').classList.toggle('on',U.view==='alerts');renderRemind();updBell();
+  board.hidden=$('#jump').hidden=U.view!=='board';$('#cal').hidden=U.view!=='cal';$('#leave').hidden=U.view!=='leave';$('#apop').hidden=!U.bell;$('#abtn').classList.toggle('on',U.bell);$('#abtn').setAttribute('aria-expanded',U.bell);if(U.bell)renderAlerts();renderRemind();updBell();
   $$('[data-act=view]').forEach(b=>{b.classList.toggle('on',b.dataset.v===U.view);b.setAttribute('aria-pressed',b.dataset.v===U.view)});
   $('#fbtn').classList.toggle('on',U.showF);$('#fbtn').setAttribute('aria-expanded',U.showF);
   $('#fn').textContent=nFilters()?'·'+nFilters():'';
@@ -649,6 +651,7 @@ document.addEventListener('click',e=>{
   if(e.target.type==='date'){try{e.target.showPicker()}catch(err){}return}// blocked in some embeds: the icon still works
   if(e.target.tagName==='DIALOG'){e.target.close();return}
   const b=e.target.closest('[data-act]'),a=b?.dataset.act;
+  if(U.bell&&!e.target.closest('#apop')&&a!=='bell'){U.bell=false;render()}
   if(U.menu&&!e.target.closest('.cmenu')&&a!=='cmenu'){U.menu=null;if(!b){renderBoard();return}}
   const op=e.target.closest('[data-open]');if(op){openCard(op.dataset.open);return}
   if(!b){const n=e.target.closest('#board .note');if(n&&!justDragged)openCard(n.dataset.id);return}
@@ -657,7 +660,8 @@ document.addEventListener('click',e=>{
   switch(a){
     case'view':U.view=b.dataset.v;render();break;
     case'farch':U.arch=!U.arch;render();break;
-    case'alert':{seen.add(b.dataset.k);saveSeen();const g=b.dataset.go;if(g==='copy'){render();$('#cbtn').click();break}
+    case'bell':U.bell=!U.bell;render();break;
+    case'alert':{seen.add(b.dataset.k);saveSeen();U.bell=false;const g=b.dataset.go;if(g==='copy'){render();$('#cbtn').click();break}
       if(g==='leave'||g==='board')U.view=g;else openCard(g);render();break}
     case'readall':alerts().forEach(a=>seen.add(a.key));saveSeen();render();break;
     case'popups':try{Notification.requestPermission().then(()=>render())}catch(err){}break;
@@ -749,6 +753,7 @@ document.addEventListener('keydown',e=>{
   if(t.classList.contains('newlab')&&e.key==='Enter'){e.preventDefault();const v=t.value.trim();if(!v)return;const k=S.cards[U.ed],l={id:uid(),name:v,color:PAL[(S.labels.length*3)%PAL.length]};
     S.labels.push(l);k.labels.push(l.id);save();rerender(dlg,edHTML);$('.newlab',dlg).focus();laterView();return}
   if(t.classList.contains('note')&&(e.key==='Enter'||e.key===' ')){e.preventDefault();openCard(t.dataset.id);return}
+  if(e.key==='Escape'&&U.bell){U.bell=false;render();$('#abtn').focus()}
   if(e.key==='Escape'&&U.menu){U.menu=null;renderBoard()}
 });
 document.addEventListener('focusout',e=>{if(!e.target.classList.contains('rn'))return;const c=S.cols.find(c=>c.id===U.renaming);if(c){c.name=e.target.value.trim()||c.name;save()}U.renaming=null;renderBoard()});

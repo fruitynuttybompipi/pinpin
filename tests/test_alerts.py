@@ -35,9 +35,13 @@ with sync_playwright() as p:
     assert pg.locator("#dlg[open]").count() == 1 and pg.locator("#ann").inner_text() == str(expect - 1), "open + read"
     pg.keyboard.press("Escape"); pg.wait_for_timeout(200)
     assert pg.locator("#ccl").get_attribute("href") == "https://fruitynuttybompipi.github.io/content-calendar/"
+    pg.locator("#abtn").click()
     pg.locator("[data-act=readall]").click()
     assert pg.locator("#ann").inner_text() == "" and pg.locator(".alit.new").count() == 0, "all read"
+    assert not pg.locator("#apop").is_hidden(), "pop-out stays open after Read all"
     pg.screenshot(path="shot_alerts.png")
+    pg.mouse.click(600, 600); pg.wait_for_timeout(100)
+    assert pg.locator("#apop").is_hidden(), "outside click closes it"
     b.close()
 assert not errors, errors
 print("ALERTS OK")
