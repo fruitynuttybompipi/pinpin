@@ -6,7 +6,7 @@ url = pathlib.Path(sys.argv[1]).resolve().as_uri()
 now = time.time() * 1000
 cards = {f"c{i}": {"id": f"c{i}", "title": f"Done {i}", "desc": "", "due": "", "progress": 100, "color": "#ffe066",
                    "labels": [], "people": [], "comments": [], "doneAt": now - (30 if i == 0 else 1) * 864e5 - i * 1000} for i in range(23)}
-board = {"v": 1, "sample": False, "sound": False, "me": "p", "people": [{"id": "p", "name": "Me", "color": "#4dabf7"}], "labels": [], "leave": [],
+board = {"v": 1, "sample": False, "sound": False, "hasReview": True, "me": "p", "people": [{"id": "p", "name": "Me", "color": "#4dabf7"}], "labels": [], "leave": [],
          "cards": cards, "cols": [{"id": "todo", "name": "To do", "cards": [], "done": False, "limit": 0},
                                   {"id": "done", "name": "Done", "cards": list(cards), "done": True, "limit": 0}]}
 errors = []

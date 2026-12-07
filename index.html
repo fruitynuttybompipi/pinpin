@@ -410,6 +410,8 @@ else S=valid(S)?normalize(S):seed();
 let tSave;
 function save(){if(REMOTE){if(base){dirty=true;clearTimeout(tSync);tSync=setTimeout(sync,400)}return}
   clearTimeout(tSave);tSave=setTimeout(()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){toast("Couldn't save in this browser. Copy a backup from settings.")}},250)}
+// boards saved before Review became a default list get it once, before Done (deleting it later sticks)
+if(!REMOTE&&!S.hasReview){if(!S.cols.some(c=>/^review$/i.test(c.name.trim()))){const i=S.cols.findIndex(c=>c.done);S.cols.splice(i<0?S.cols.length:i,0,{id:uid(),name:'Review',cards:[],done:false,limit:0})}S.hasReview=true;save()}
 
 const U={view:'board',q:'',fl:new Set(),fp:new Set(),fd:'',showF:false,isNew:false,tried:false,arch:false,bell:false,lf:{person:'',type:'AL',half:'',from:'',to:'',reason:''},justPinned:null,renaming:null,menu:null,ed:null,calM:today()};
 U.calM.setDate(1);
