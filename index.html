@@ -68,6 +68,7 @@ input,select,textarea{font-size:16px;color:var(--ink);background:var(--paper);bo
   <nav class="views" aria-label="View">
     <button class="btn ghosty" data-act="view" data-v="board">Board</button>
     <button class="btn ghosty" data-act="view" data-v="cal">Calendar</button>
+    <button class="btn ghosty" data-act="view" data-v="leave">On leave<span id="lvn"></span></button>
   </nav>
   <div class="tools">
     <button class="btn ghosty" id="fbtn" data-act="filt" aria-label="Filters"><span id="ficon"></span><span class="ftxt">Filter</span><span id="fn"></span></button>
@@ -86,6 +87,7 @@ input,select,textarea{font-size:16px;color:var(--ink);background:var(--paper);bo
   <button class="btn ghosty" data-act="clearf">Clear</button>
 </section>
 <div class="sample" id="sample" hidden>These are sample notes to play with. Edit them or bin them. <button class="btn ghosty sm" data-act="nosample" aria-label="Hide this message">X</button></div>
+<div class="remind" id="remind" role="status" hidden></div>
 <nav class="jump" id="jump" aria-label="Jump to list"></nav>
 
 <style>
@@ -191,6 +193,37 @@ body.dragging,body.dragging *{cursor:grabbing!important}
 <section class="cal" id="cal" hidden aria-label="Calendar"></section>
 
 <style>
+.scroll{overflow-x:auto}
+.lvwrap{flex:1;min-height:0;overflow:auto;padding:22px max(2vw,14px) 30px}
+.lgrid{display:grid;grid-template-columns:minmax(0,370px) minmax(0,1fr);gap:28px;align-items:start;max-width:1120px}
+.paper{padding:20px;color:var(--ink);background:var(--paper);box-shadow:var(--px),8px 9px 0 1px rgba(0,0,0,.28)}
+.lform select,.lform input{width:100%}.lform .row>div{flex:1 1 140px}
+.linkish{min-height:32px;padding:4px 0;font-size:15px;color:#6b5a4a;background:none;border:0;text-decoration:underline;cursor:pointer}
+.seg{display:flex;gap:10px}
+.seg button{flex:1;display:grid;gap:4px;min-height:58px;padding:8px;font:14px "Press Start 2P",monospace;color:var(--ink);background:#fff;border:3px solid var(--line);cursor:pointer;opacity:.55}
+.seg small{font:14px "Pixelify Sans",sans-serif}
+.seg .on{opacity:1;box-shadow:3px 3px 0 var(--line)}.seg [data-t=AL].on{background:#8fd3ff}.seg [data-t=MC].on{background:#ff9ec7}
+.ldays{margin:16px 0 4px;font:13px/1.7 "Press Start 2P",monospace}.ldays small{font:15px "Pixelify Sans",sans-serif;color:#6b5a4a}.ldays.bad{color:#c1121f}
+.lform .btn{margin-top:18px}
+.lh{margin:0 0 12px;font:13px/1.4 "Press Start 2P",monospace;color:var(--on)}
+.lvl{display:grid;gap:10px;margin:0 0 26px;padding:0;list-style:none}
+.lv{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;padding:10px 12px;color:var(--ink);background:var(--paper);box-shadow:var(--px)}
+.lv.soon{background:#ffe066}.lv.now{background:#8ef0b8}
+.lv .when{margin-left:auto;font:11px "Press Start 2P",monospace;white-space:nowrap}
+.lt{padding:1px 7px;font:11px "Press Start 2P",monospace;border:2px solid var(--line)}.lt.AL{background:#8fd3ff}.lt.MC{background:#ff9ec7}
+.nope{margin:0 0 26px;color:var(--muted)}
+.tot{width:100%;border-collapse:collapse;color:var(--ink);background:var(--paper);box-shadow:var(--px)}
+.tot th,.tot td{padding:8px 12px;border-bottom:2px dashed rgba(0,0,0,.15);text-align:left}.tot th{font:11px "Press Start 2P",monospace}
+.tot .n{text-align:right;font-variant-numeric:tabular-nums}
+.lvwrap details{margin-top:26px}.lvwrap summary{min-height:40px;font:12px "Press Start 2P",monospace;color:var(--on);cursor:pointer}
+.remind{display:flex;flex-direction:column;gap:4px;margin:12px max(2vw,14px) 0;padding:8px 14px;color:var(--ink);background:#ffe066;box-shadow:var(--px),4px 5px 0 1px rgba(0,0,0,.25)}
+.remind p{display:flex;align-items:center;gap:10px;margin:0;font-size:16px}.remind svg{flex:none;animation:bob .8s steps(2) infinite}
+#lvn:empty{display:none}#lvn{margin-left:4px;padding:2px 5px;color:#fff;background:var(--red)}
+@media(max-width:760px){.lgrid{grid-template-columns:minmax(0,1fr)}}
+</style>
+<section class="lvwrap" id="leave" hidden aria-label="On leave"></section>
+
+<style>
 dialog{width:min(640px,94vw);max-height:90dvh;padding:0;border:0;overflow:visible;color:var(--ink);background:var(--paper);box-shadow:0 -4px var(--line),0 4px var(--line),-4px 0 var(--line),4px 0 var(--line),10px 12px 0 2px rgba(0,0,0,.35)}
 dialog::backdrop{background:rgba(20,10,4,.6)}
 .dlgin{max-height:90dvh;overflow:auto;padding:24px 22px}
@@ -285,7 +318,7 @@ function seed(){
     c('Renew the domain names',{color:NOTE[2],due:plus(9),labels:[L[3].id]}),
     c('Set up the PINPIN board',{color:NOTE[2],progress:100,labels:[L[3].id],people:[me]})
   ],id=k.map(x=>x.id),col=(name,cards,o={})=>({id:uid(),name,cards,done:false,limit:0,...o});
-  return {v:1,sample:true,sound:true,me,people:[{id:me,name:'Me',color:PAL[4]}],labels:L,cards:Object.fromEntries(k.map(x=>[x.id,x])),
+  return {v:1,sample:true,sound:true,leave:[],me,people:[{id:me,name:'Me',color:PAL[4]}],labels:L,cards:Object.fromEntries(k.map(x=>[x.id,x])),
     cols:[col('Ideas',[id[0],id[1]]),col('To do',[id[2],id[3],id[5]]),col('Doing',[id[4]],{limit:3}),col('Done',[id[6]],{done:true})]};
 }
 const valid=s=>!!(s&&Array.isArray(s.cols)&&s.cols.every(c=>c&&c.id&&Array.isArray(c.cards))&&s.cards&&typeof s.cards==='object'&&Array.isArray(s.labels)&&Array.isArray(s.people));
@@ -296,6 +329,8 @@ function normalize(s){
   for(const c of s.cols){c.name=String(c.name??'List');c.limit=Math.max(0,+c.limit||0);c.done=!!c.done;c.cards=c.cards.filter(id=>s.cards[id]&&!seen.has(id)&&seen.add(id))}
   if(!s.people.length)s.people.push({id:uid(),name:'Me',color:PAL[4]});
   if(!s.people.some(p=>p.id===s.me))s.me=s.people[0].id;
+  const okd=d=>/^\d{4}-\d\d-\d\d$/.test(d);
+  s.leave=(Array.isArray(s.leave)?s.leave:[]).filter(l=>l&&okd(l.from)&&okd(l.to)&&l.to>=l.from&&(l.type==='AL'||l.type==='MC')).map(l=>({...l,id:String(l.id||uid()),reason:String(l.reason||'')}));
   s.sound=s.sound!==false;return s;
 }
 let S;try{S=JSON.parse(localStorage.getItem(KEY))}catch(e){}
@@ -303,7 +338,7 @@ S=valid(S)?normalize(S):seed();
 let tSave;
 function save(){clearTimeout(tSave);tSave=setTimeout(()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){toast("Couldn't save in this browser. Copy a backup from settings.")}},250)}
 
-const U={view:'board',q:'',fl:new Set(),fp:new Set(),fd:'',showF:false,isNew:false,tried:false,justPinned:null,renaming:null,menu:null,ed:null,calM:today()};
+const U={view:'board',q:'',fl:new Set(),fp:new Set(),fd:'',showF:false,isNew:false,tried:false,lf:{person:'',type:'AL',from:'',to:'',reason:''},justPinned:null,renaming:null,menu:null,ed:null,calM:today()};
 U.calM.setDate(1);
 
 /* ---------- helpers ---------- */
@@ -399,15 +434,53 @@ function report(){
       const flag=(c.done?'✅ ':'')+(h.includes('late')?'🚨 ':'')+(h.includes('soon')?'⏰ ':'')+(h.includes('urgent')?'🔥 ':'');
       const due=k.due?` · Due: ${day(k.due)}${st&&st!=='ok'?` (${dueText(k,st).toLowerCase()})`:''}`:'',labs=k.labels.map(lab).filter(Boolean).map(l=>l.name).join(', ');
       out.push(`${i+1}. ${flag}${k.title}`,`   ${k.progress}% · PIC: ${who}${due}${labs?' · '+labs:''}`)})}
-  if(!all.length)return'';
+  const tt=iso(t),lv=S.leave.filter(l=>l.to>=tt&&(!U.fp.size||U.fp.has(l.person))).sort((a,b)=>a.from.localeCompare(b.from));
+  if(lv.length){out.push('',`*ON LEAVE* (${lv.length})`);lv.forEach((l,i)=>{const n=wdays(l.from,l.to);out.push(`${i+1}. ${pname(l.person)} · ${l.type} · ${lrange(l)} (${n} day${n>1?'s':''})${l.from<=tt?' · on leave now':''}`)})}
+  if(!all.length&&!lv.length)return'';
   return [`📌 *DC Weekly Update* · ${DOW[t.getDay()]} ${t.getDate()} ${MONTH[t.getMonth()]} ${t.getFullYear()}${nFilters()?' (filtered)':''}`,...out].join('\n')}
-const renderView=()=>U.view==='board'?renderBoard():renderCal();
+/* ---------- on leave ---------- */
+const LT={AL:'Annual leave',MC:'Medical leave'};
+// working days (Mon-Fri) from a to b inclusive. shortcut: public holidays still count, add a holiday list if needed
+const wdays=(a,b)=>{let n=0;for(const d=pd(a),e=pd(b);d<=e;d.setDate(d.getDate()+1))if(d.getDay()%6)n++;return n};
+const pname=id=>per(id)?.name||'Removed person';
+const lrange=l=>day(l.from)+(l.to!==l.from?' – '+day(l.to):'');
+const taken=(pid,y)=>S.leave.filter(l=>l.person===pid&&l.from.startsWith(y)).reduce((o,l)=>(o[l.type]+=wdays(l.from,l.to),o),{AL:0,MC:0});
+const nextWork=()=>{const d=today();do d.setDate(d.getDate()+1);while(!(d.getDay()%6));return iso(d)};
+// remind on the working day before leave starts (Friday covers Monday), and while it's running
+function remindList(){const t=iso(today()),nw=nextWork();return S.leave.filter(l=>(l.from>t&&l.from<=nw)||(l.from<=t&&l.to>=t)).sort((a,b)=>a.from.localeCompare(b.from))}
+function renderRemind(){const t=iso(today()),r=remindList(),e=$('#remind');
+  e.hidden=!r.length;$('#lvn').textContent=r.length||'';
+  e.innerHTML=r.map(l=>{const n=wdays(l.from,l.to),soon=l.from>t;return `<p>${ICON.clock}<span>${soon?'Reminder: ':''}<b>${esc(pname(l.person))}</b> is on ${l.type} ${soon?(l.from===plus(1)?'tomorrow':day(l.from)):'today'} · ${esc(lrange(l))} (${n} day${n>1?'s':''})</span></p>`}).join('')}
+function lvItem(l){const t=iso(today()),n=wdays(l.from,l.to),now=l.from<=t&&l.to>=t,soon=!now&&l.from>t&&l.from<=nextWork(),p=per(l.person);
+  const when=l.to<t?'':now?'On leave now':soon?(l.from===plus(1)?'Tomorrow':'Starts '+DOW[pd(l.from).getDay()]):`In ${Math.round((pd(l.from)-today())/864e5)} days`;
+  return `<li class="lv${now?' now':soon?' soon':''}">${p?avaHTML(p):''}<b>${esc(pname(l.person))}</b><span class="lt ${l.type}">${l.type}</span><span>${esc(lrange(l))} · ${n} day${n>1?'s':''}${l.reason?' · '+esc(l.reason):''}</span>${when?`<span class="when">${when}</span>`:''}<button class="btn ghosty sm" data-act="dellv" data-id="${esc(l.id)}" aria-label="Remove this leave">X</button></li>`}
+function renderLeave(){
+  const F=U.lf,t=iso(today()),y=String(today().getFullYear());if(!per(F.person))F.person=S.me;
+  const cur=S.leave.filter(l=>l.to>=t).sort((a,b)=>a.from.localeCompare(b.from)),past=S.leave.filter(l=>l.to<t).sort((a,b)=>b.from.localeCompare(a.from));
+  const rows=S.people.map(p=>[p,taken(p.id,y)]).filter(([,o])=>o.AL||o.MC);
+  $('#leave').innerHTML=`<div class="lgrid"><form class="lform paper" id="lform">
+<h2 class="dh">Apply leave</h2>
+<label class="lbl" for="lp">Who</label><select id="lp" data-l="person">${S.people.map(p=>`<option value="${esc(p.id)}"${p.id===F.person?' selected':''}>${esc(p.name)}</option>`).join('')}</select>
+<button type="button" class="linkish" data-act="settings">Not listed? Add people in settings</button>
+<span class="lbl">Type</span><div class="seg" role="radiogroup" aria-label="Leave type">${['AL','MC'].map(x=>`<button type="button" role="radio" aria-checked="${F.type===x}" class="${F.type===x?'on':''}" data-act="ltype" data-t="${x}">${x}<small>${LT[x]}</small></button>`).join('')}</div>
+<div class="row"><div><label class="lbl" for="lfrom">From</label><input id="lfrom" type="date" data-l="from" value="${esc(F.from)}"></div><div><label class="lbl" for="lto">To</label><input id="lto" type="date" data-l="to" min="${esc(F.from)}" value="${esc(F.to)}"></div></div>
+<p class="ldays" id="ldays" aria-live="polite"></p>
+<label class="lbl" for="lr">Reason (optional)</label><input id="lr" data-l="reason" value="${esc(F.reason)}" placeholder="e.g. family trip">
+<button class="btn">Apply leave</button></form>
+<div><h2 class="lh">Coming up</h2>${cur.length?`<ul class="lvl">${cur.map(lvItem).join('')}</ul>`:'<p class="nope">Nobody is off. Full house.</p>'}
+<h2 class="lh">Days taken in ${y}</h2>${rows.length?`<div class="scroll"><table class="tot"><thead><tr><th>Person</th><th class="n">AL</th><th class="n">MC</th><th class="n">Total</th></tr></thead><tbody>${rows.map(([p,o])=>`<tr><td>${esc(p.name)}</td><td class="n">${o.AL}</td><td class="n">${o.MC}</td><td class="n"><b>${o.AL+o.MC}</b></td></tr>`).join('')}</tbody></table></div>`:'<p class="nope">No leave taken yet this year.</p>'}
+${past.length?`<details><summary>Past leave (${past.length})</summary><ul class="lvl">${past.map(lvItem).join('')}</ul></details>`:''}</div></div>`;
+  updLeaveDays()}
+function updLeaveDays(){const F=U.lf,e=$('#ldays');if(!e)return;const y=String(today().getFullYear()),tk=taken(F.person,y),n=F.from&&F.to&&F.to>=F.from?wdays(F.from,F.to):null;
+  e.classList.toggle('bad',n===0);
+  e.innerHTML=(n===null?'Pick the dates':n===0?'Those days are all weekend':`= ${n} working day${n>1?'s':''}`)+`<br><small>${esc(pname(F.person))} so far in ${y}: ${tk.AL} AL · ${tk.MC} MC</small>`}
+const renderView=()=>U.view==='board'?renderBoard():U.view==='cal'?renderCal():renderLeave();
 let tView;const laterView=()=>{clearTimeout(tView);tView=setTimeout(renderView,150)};
 function renderFilters(){
   $('#fl').innerHTML=S.labels.map(l=>`<button class="chip${U.fl.has(l.id)?' on':''}" style="--c:${esc(l.color)}" data-act="fl" data-id="${esc(l.id)}" aria-pressed="${U.fl.has(l.id)}">${esc(l.name)}</button>`).join('');
   $('#fp').innerHTML=S.people.map(p=>`<button class="chip${U.fp.has(p.id)?' on':''}" style="--c:${esc(p.color)}" data-act="fp" data-id="${esc(p.id)}" aria-pressed="${U.fp.has(p.id)}">${avaHTML(p)}${esc(p.name)}</button>`).join('')}
 function render(){
-  board.hidden=$('#jump').hidden=U.view!=='board';$('#cal').hidden=U.view!=='cal';
+  board.hidden=$('#jump').hidden=U.view!=='board';$('#cal').hidden=U.view!=='cal';$('#leave').hidden=U.view!=='leave';renderRemind();
   $$('[data-act=view]').forEach(b=>{b.classList.toggle('on',b.dataset.v===U.view);b.setAttribute('aria-pressed',b.dataset.v===U.view)});
   $('#fbtn').classList.toggle('on',U.showF);$('#fbtn').setAttribute('aria-expanded',U.showF);
   $('#fn').textContent=nFilters()?'·'+nFilters():'';
@@ -475,6 +548,8 @@ document.addEventListener('click',e=>{
   const tog=(arr,v)=>arr.includes(v)?arr.filter(x=>x!==v):[...arr,v];
   switch(a){
     case'view':U.view=b.dataset.v;render();break;
+    case'ltype':U.lf.type=b.dataset.t;renderLeave();break;
+    case'dellv':if(!armed(b,'Sure?'))break;S.leave=S.leave.filter(l=>l.id!==id);sfx('del');save();render();break;
     case'jump':board.children[+b.dataset.i]?.scrollIntoView({behavior:'smooth',inline:'center',block:'nearest'});break;
     case'filt':U.showF=!U.showF;render();if(U.showF)$('#q').focus();break;
     case'sound':S.sound=!S.sound;save();render();sfx('add');break;
@@ -520,6 +595,9 @@ document.addEventListener('click',e=>{
 /* ---------- typing ---------- */
 document.addEventListener('input',e=>{
   const t=e.target,k=S.cards[U.ed];
+  if(t.dataset.l){const F=U.lf;F[t.dataset.l]=t.value;
+    if(t.dataset.l==='from'){const to=$('#lto');to.min=F.from;if(!F.to||F.to<F.from)to.value=F.to=F.from}
+    updLeaveDays();return}
   if(t.id==='q'){U.q=t.value;$('#fn').textContent=nFilters()?'·'+nFilters():'';laterView();return}
   if(k&&(t.dataset.f==='title'||t.dataset.f==='desc')){k[t.dataset.f]=t.value;updNeed();save();laterView();return}
   if(k&&t.dataset.f==='progress'){const old=k.progress;k.progress=+t.value;t.style.setProperty('--p',k.progress+'%');t.style.setProperty('--pc',pcolor(k.progress));$('#prv').textContent=k.progress+'%';
@@ -536,7 +614,13 @@ document.addEventListener('change',e=>{
   if(t.id==='rf'&&t.files[0])t.files[0].text().then(x=>{$('#rt').value=x;toast('Backup loaded. Press Restore backup.')})
 });
 document.addEventListener('submit',e=>{
-  e.preventDefault();const f=e.target,v=(f.querySelector('textarea,input')?.value||'').trim();if(!v)return;
+  e.preventDefault();const f=e.target;
+  if(f.id==='lform'){const F=U.lf,bad=m=>{toast(m);sfx('del')};
+    if(!per(F.person))return bad('Pick who is taking leave.');if(!F.from||!F.to)return bad('Pick the From and To dates.');
+    if(F.to<F.from)return bad('To date is before From date.');const n=wdays(F.from,F.to);if(!n)return bad('Those days are all weekend.');
+    S.leave.push({id:uid(),person:F.person,type:F.type,from:F.from,to:F.to,reason:F.reason.trim(),made:Date.now()});
+    toast(`Leave added: ${pname(F.person)}, ${F.type}, ${n} day${n>1?'s':''}.`);U.lf={...F,from:'',to:'',reason:''};sfx('add');save();render();return}
+  const v=(f.querySelector('textarea,input')?.value||'').trim();if(!v)return;
   if(f.classList.contains('cform')){const k=S.cards[U.ed];k.comments.push({by:S.me,name:per(S.me)?.name||'Me',text:v,at:Date.now()});save();rerender(dlg,edHTML);$('.dlgin',dlg).scrollTop=1e6;$('.cform input',dlg).focus();laterView();return}
   if(f.classList.contains('sadd')){const kind=f.dataset.kind,arr=kind==='per'?S.people:S.labels;arr.push({id:uid(),name:v,color:PAL[(arr.length*3)%PAL.length]});save();rerender(setD,setHTML);$(`.sadd[data-kind=${kind}] input`,setD).focus()}
 });

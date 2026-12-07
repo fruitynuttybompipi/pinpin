@@ -90,6 +90,25 @@ with sync_playwright() as p:
     pg.wait_for_timeout(600)
     assert pg.locator(".note", has_text="Test note").count() == 1, "saved"
 
+    # on leave: apply for the next working day + 2 days, reminder shows, update lists it
+    import datetime as dt
+    d = dt.date.today() + dt.timedelta(days=1)
+    while d.weekday() > 4: d += dt.timedelta(days=1)
+    pg.locator("[data-act=view][data-v=leave]").click()
+    pg.locator("[data-act=ltype][data-t=MC]").click()
+    pg.locator("#lfrom").fill(d.isoformat())
+    pg.locator("#lto").fill((d + dt.timedelta(days=2)).isoformat())
+    assert "working day" in pg.locator("#ldays").inner_text(), pg.locator("#ldays").inner_text()
+    pg.locator("#lform .btn").click(); pg.wait_for_timeout(200)
+    assert pg.locator(".lv").count() == 1, "leave listed"
+    assert not pg.locator("#remind").is_hidden() and "MC" in pg.locator("#remind").inner_text(), "reminder"
+    assert pg.locator(".tot td", has_text="Me").count() == 1, "totals"
+    pg.screenshot(path="shot_leave.png")
+    pg.locator("#cbtn").click(); pg.wait_for_timeout(200)
+    txt = pg.evaluate("window.__copied")
+    assert "*ON LEAVE* (1)" in txt and "Me · MC" in txt, txt
+    print(txt.split("*ON LEAVE*")[1])
+
     # calendar
     pg.locator("[data-act=view][data-v=cal]").click()
     assert pg.locator(".grid .mini", has_text="Test note").count() == 1, "calendar shows dated note"
