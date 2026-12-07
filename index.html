@@ -637,9 +637,10 @@ const HEART=px([".kk.kk.","krrkrrk","krrrrrk",".krrrk.","..krk..","...k..."],{k:
 const petsOn=()=>{try{return localStorage.getItem('pinpin.pets')!=='off'}catch(e){return true}};
 const pick=a=>a[Math.random()*a.length|0];
 let pets=[],tPet,petT=0;
-function schedulePet(ms){clearTimeout(tPet);tPet=setTimeout(spawnPet,ms)}
-function spawnPet(){schedulePet(3e4+Math.random()*3e4);// next visit in 30 to 60 seconds
-  if(!petsOn()||matchMedia('(prefers-reduced-motion: reduce)').matches||document.hidden||!$('#gate').hidden||pets.length>1)return;
+function schedulePet(ms){clearTimeout(tPet);tPet=setTimeout(()=>spawnPet(),ms)}
+const calmPets=()=>matchMedia('(prefers-reduced-motion: reduce)').matches;
+function spawnPet(called){if(!called)schedulePet(3e4+Math.random()*3e4);// next visit in 30 to 60 seconds
+  if(pets.length>1||!called&&(!petsOn()||calmPets()||document.hidden||!$('#gate').hidden))return;// Reduce Motion: pets come only when called
   const kind=pets[0]?(pets[0].kind==='cat'?'dog':'cat'):pick(['cat','dog']),cat=kind==='cat';
   const P={kind,name:cat?'Oreo':'Kaya',speed:cat?90:30,fr:cat?CATF:DOGF,w:cat?64:72,dir:pick([1,-1]),state:'walk',until:0,born:performance.now(),frame:'',el:document.createElement('button')};
   P.x=P.dir>0?-P.w:innerWidth;P.el.type='button';P.el.className='pet';P.el.setAttribute('aria-label',`Pet ${P.name} the ${cat?'cat':'corgi'}`);
@@ -729,7 +730,7 @@ ${OWNER?`<form class="sadd${REMOTE?' two':''}" data-kind="per"><input placeholde
 ${REMOTE&&OWNER?'<p class="hint">Only people listed here can sign in, with their company Google account.</p>':''}
 <span class="lbl">Labels</span>${S.labels.map(l=>OWNER?`<div class="srow"><button class="sw" style="background:${esc(l.color)}" data-act="lcolor" data-id="${esc(l.id)}" aria-label="Change colour of ${esc(l.name)}"></button><input data-ln="${esc(l.id)}" value="${esc(l.name)}" aria-label="Label name"><button class="btn ghosty sm" data-act="dellab" data-id="${esc(l.id)}" aria-label="Delete label ${esc(l.name)}">X</button></div>`:`<div class="srow"><span class="sw" style="background:${esc(l.color)}"></span><span>${esc(l.name)}</span></div>`).join('')}
 <form class="sadd" data-kind="lab"><input placeholder="Add a label" aria-label="New label name"><button class="btn">Add</button></form>
-<span class="lbl">Board pets</span><label class="me"><input type="checkbox" id="petsOn"${petsOn()?' checked':''}> Let Oreo the cat and Kaya the corgi visit this board</label>
+<span class="lbl">Board pets</span><label class="me"><input type="checkbox" id="petsOn"${petsOn()?' checked':''}> Let Oreo the cat and Kaya the corgi visit this board</label>${calmPets()?'<p class="hint">Reduce Motion is on for this device, so pets only come when you call them.</p>':''}<div class="row"><button class="btn" data-act="callpet">Call a pet</button></div>
 <span class="lbl">Backup</span><p class="hint">${REMOTE?'The team board is saved online. Copy backup saves what you can see.':'Your board lives in this browser only. Copy a backup now and then; paste it here or load the file to restore.'}</p>
 <div class="row"><button class="btn" data-act="copy">Copy backup</button>${!REMOTE||OWNER?'<label class="btn ghosty">Load file<input type="file" id="rf" accept=".json,.txt,application/json" hidden></label>':''}</div>
 ${!REMOTE||OWNER?`<textarea id="rt" rows="3" placeholder="…or paste a backup here" aria-label="Paste a backup"></textarea>
@@ -757,6 +758,7 @@ document.addEventListener('click',e=>{
     case'bell':U.bell=!U.bell;render();break;
     case'alert':{seen.add(b.dataset.k);saveSeen();U.bell=false;const g=b.dataset.go;if(g==='copy'){render();$('#cbtn').click();break}
       if(g==='leave'||g==='board')U.view=g;else openCard(g);render();break}
+    case'callpet':setD.close();spawnPet(true);break;
     case'readall':alerts().forEach(a=>seen.add(a.key));saveSeen();render();break;
     case'popups':try{Notification.requestPermission().then(()=>render())}catch(err){}break;
     case'signin':sb.auth.signInWithOAuth({provider:'google',options:{redirectTo:location.origin+location.pathname,queryParams:{prompt:'select_account',...(CFG.emailDomain?{hd:CFG.emailDomain}:{})}}});break;
