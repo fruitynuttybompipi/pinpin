@@ -65,10 +65,12 @@ with sync_playwright() as p:
     pg.locator("#epr").evaluate("e=>{e.value=35;e.dispatchEvent(new Event('input',{bubbles:true}))}")
     assert pg.locator("#prv").inner_text() == "35%", "progress slider"
     pg.screenshot(path="shot_editor.png")
+    pg.locator("#dlg .newlab").fill("Brand B")  # typed, then closed without Enter: still added
     pg.locator("#dlg [data-act=close]").last.click()
     n = pg.locator(".note", has_text="Test note")
     pg.wait_for_timeout(300)  # dialog close event re-renders async
     assert n.locator(".lab", has_text="Brand A").count() == 1, "label shown"
+    assert n.locator(".lab", has_text="Brand B").count() == 1, "label added on leaving the box"
     assert n.locator(".due").count() == 1, "due shown"
     assert "35%" in n.locator(".progrow").inner_text(), "progress on card"
 

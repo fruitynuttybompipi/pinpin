@@ -835,11 +835,19 @@ document.addEventListener('submit',e=>{
     if(REMOTE&&kind==='per'&&!(em.endsWith('@'+(CFG.emailDomain||''))&&em.indexOf('@')>0)){toast(`Add their @${CFG.emailDomain} email too.`);return}
     arr.push({id:uid(),name:v,color:PAL[(arr.length*3)%PAL.length],...(kind==='per'&&REMOTE?{email:em}:{})});save();rerender(setD,setHTML);$(`.sadd[data-kind=${kind}] input`,setD).focus()}
 });
+// new label from the note editor: on Enter, or when the box loses focus (tapping away on a phone)
+function addLab(t,wait){const v=t.value.trim(),k=S.cards[U.ed];t.value='';if(!v||!k)return;
+  const l=S.labels.find(x=>x.name.toLowerCase()===v.toLowerCase())||{id:uid(),name:v,color:PAL[(S.labels.length*3)%PAL.length]};
+  if(!S.labels.includes(l))S.labels.push(l);if(k.labels.includes(l.id))return;k.labels.push(l.id);save();laterView();
+  const chip=()=>t.insertAdjacentHTML('beforebegin',`<button class="chip on" style="--c:${esc(l.color)}" data-act="tlab" data-id="${esc(l.id)}" aria-pressed="true">${esc(l.name)}</button>`);
+  if(!wait)return chip();
+  // focus leaves on pointer-down: a new chip now could shift the button being clicked, so add it once the click is done
+  let done=false;const go=()=>{if(done)return;done=true;removeEventListener('pointerup',go,true);setTimeout(chip,0)};addEventListener('pointerup',go,true);setTimeout(go,800)}
+document.addEventListener('focusout',e=>{if(e.target.classList.contains('newlab'))addLab(e.target,true)});
 document.addEventListener('keydown',e=>{
   const t=e.target;
   if(t.classList.contains('rn')){if(e.key==='Enter')t.blur();if(e.key==='Escape'){t.value=S.cols.find(c=>c.id===U.renaming)?.name||t.value;t.blur()}return}
-  if(t.classList.contains('newlab')&&e.key==='Enter'){e.preventDefault();const v=t.value.trim();if(!v)return;const k=S.cards[U.ed],l={id:uid(),name:v,color:PAL[(S.labels.length*3)%PAL.length]};
-    S.labels.push(l);k.labels.push(l.id);save();rerender(dlg,edHTML);$('.newlab',dlg).focus();laterView();return}
+  if(t.classList.contains('newlab')&&e.key==='Enter'){e.preventDefault();addLab(t);return}
   if(t.classList.contains('note')&&(e.key==='Enter'||e.key===' ')){e.preventDefault();openCard(t.dataset.id);return}
   if(e.key==='Escape'&&U.bell){U.bell=false;render();$('#abtn').focus()}
   if(e.key==='Escape'&&U.menu){U.menu=null;renderBoard()}
