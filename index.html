@@ -209,9 +209,7 @@ dialog::backdrop{background:rgba(20,10,4,.6)}
 .prg::-moz-range-thumb{width:18px;height:36px;border-radius:0;background:#ffe066;border:3px solid var(--line);box-shadow:3px 3px 0 var(--line);cursor:grab}
 .prg::-moz-range-track{background:transparent}
 #prv{font:14px "Press Start 2P",monospace;margin-left:6px}
-.todo{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:6px 0 0;font-size:15px}
-.todo button{min-height:36px;padding:3px 9px;font-size:15px;color:var(--ink);background:#fff;border:2px dashed var(--red);cursor:pointer}
-.todo button.ok{border-style:solid;border-color:var(--line);background:#8ef0b8;text-decoration:line-through}
+.miss{margin:16px 0 0;padding:8px 12px;color:#fff;background:var(--red);border:3px solid var(--line)}
 .need{outline:3px dashed var(--red);outline-offset:3px;animation:needb 1.2s steps(2) infinite}
 @keyframes needb{50%{outline-color:transparent}}
 .cms{display:grid;gap:2px}
@@ -305,7 +303,7 @@ S=valid(S)?normalize(S):seed();
 let tSave;
 function save(){clearTimeout(tSave);tSave=setTimeout(()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){toast("Couldn't save in this browser. Copy a backup from settings.")}},250)}
 
-const U={view:'board',q:'',fl:new Set(),fp:new Set(),fd:'',showF:false,isNew:false,justPinned:null,renaming:null,menu:null,ed:null,calM:today()};
+const U={view:'board',q:'',fl:new Set(),fp:new Set(),fd:'',showF:false,isNew:false,tried:false,justPinned:null,renaming:null,menu:null,ed:null,calM:today()};
 U.calM.setDate(1);
 
 /* ---------- helpers ---------- */
@@ -320,7 +318,7 @@ function dueText(k,st){if(!st||st==='ok')return fmt(k.due);const d=daysTo(k);ret
 // what needs attention on a note that isn't done yet
 function hot(k,col){if(col?.done)return[];const st=dueState(k,false),h=[];if(st==='over')h.push('late');else if(st)h.push('soon');if(k.labels.some(l=>/urgent/i.test(lab(l)?.name||'')))h.push('urgent');return h}
 const pcolor=p=>p>=100?'#2f9e44':p>=60?'#69db7c':p>=30?'#ffd43b':'#ff922b';
-const NEED=[['title','Title'],['due','Due date'],['labels','Label'],['people','Person in charge'],['desc','Notes']];
+const NEED=[['title','title'],['due','due date'],['labels','label'],['people','person in charge']];// notes are optional
 const needs=k=>NEED.filter(([f])=>Array.isArray(k[f])?!k[f].length:!String(k[f]).trim());
 function ago(t){const m=(Date.now()-t)/6e4;if(m<1)return'just now';if(m<60)return`${m|0}m ago`;if(m<1440)return`${m/60|0}h ago`;const d=new Date(t);return`${MON[d.getMonth()]} ${d.getDate()}`}
 function match(k){
@@ -424,7 +422,7 @@ const dlg=$('#dlg'),setD=$('#set');
 function edHTML(){
   const k=S.cards[U.ed],col=colOf(k.id);
   return `<button class="btn ghosty x" data-act="close" aria-label="Close">X</button><div class="dlgin ed" style="--nc:${esc(k.color)}">
-${U.isNew?`<h2 class="dh">New note</h2><div class="todo">Fill in: ${NEED.map(([f,n])=>`<button data-act="go" data-n="${f}">${n}</button>`).join('')}</div>`:''}
+${U.isNew?'<h2 class="dh">New note</h2>':''}
 <div class="sws" role="group" aria-label="Note colour">${NOTE.map((c,i)=>`<button class="sw${c===k.color?' on':''}" style="background:${c}" data-act="ncolor" data-c="${c}" aria-label="${NOTEN[i]}" aria-pressed="${c===k.color}"></button>`).join('')}</div>
 <label class="lbl" for="et">Title</label><input id="et" class="ttl" data-f="title" data-need="title" placeholder="What needs doing?" value="${esc(k.title)}">
 <div class="row"><div><label class="lbl" for="ec">List</label><select id="ec" data-f="col">${S.cols.map(c=>`<option value="${esc(c.id)}"${c===col?' selected':''}>${esc(c.name)}</option>`).join('')}</select></div>
@@ -435,16 +433,17 @@ ${U.isNew?`<h2 class="dh">New note</h2><div class="todo">Fill in: ${NEED.map(([f
 <label class="lbl" for="eds">Notes</label><textarea id="eds" data-f="desc" data-need="desc" rows="4" placeholder="Details, links, brain dump…">${esc(k.desc)}</textarea>
 <span class="lbl">Comments</span><div class="cms">${k.comments.map(c=>`<div class="cm"><b>${esc(c.name)}</b> <small>${ago(c.at)}</small><p>${esc(c.text)}</p></div>`).join('')||'<p class="hint">No comments yet.</p>'}</div>
 <form class="cform"><input aria-label="Write a comment" placeholder="Write a comment…"><button class="btn">Post</button></form>
-<div class="foot">${U.isNew?'<button class="btn ghosty" data-act="cancelnew">Cancel</button><button class="btn" data-act="pin">Pin it</button>':'<button class="btn danger" data-act="delcard">Bin note</button><button class="btn" data-act="close">Done</button>'}</div></div>`}
-// new note: mark what's still empty
-function updNeed(){if(!U.isNew||!S.cards[U.ed])return;const m=new Set(needs(S.cards[U.ed]).map(x=>x[0]));
-  $$('[data-need]',dlg).forEach(e=>e.classList.toggle('need',m.has(e.dataset.need)));$$('[data-n]',dlg).forEach(e=>e.classList.toggle('ok',!m.has(e.dataset.n)))}
+<p class="miss" id="miss" role="alert" hidden></p><div class="foot">${U.isNew?'<button class="btn ghosty" data-act="cancelnew">Cancel</button><button class="btn" data-act="pin">Pin it</button>':'<button class="btn danger" data-act="delcard">Bin note</button><button class="btn" data-act="close">Done</button>'}</div></div>`}
+// new note: after a Pin attempt, outline what's still empty
+function updNeed(){if(!U.isNew||!U.tried||!S.cards[U.ed])return;const n=needs(S.cards[U.ed]),m=new Set(n.map(x=>x[0])),e=$('#miss');
+  $$('[data-need]',dlg).forEach(x=>x.classList.toggle('need',m.has(x.dataset.need)));
+  e.hidden=!n.length;e.textContent=n.length?`You haven't filled in: ${n.map(x=>x[1]).join(', ')}.`:''}
 function rerender(d,html){const s=$('.dlgin',d)?.scrollTop||0;d.innerHTML=html();$('.dlgin',d).scrollTop=s;if(d===dlg)updNeed()}
-function openCard(id){if(!S.cards[id])return;U.ed=id;dlg.innerHTML=edHTML();updNeed();if(!dlg.open)dlg.showModal();$('#et').focus()}
+function openCard(id){if(!S.cards[id])return;U.ed=id;U.tried=false;dlg.innerHTML=edHTML();updNeed();if(!dlg.open)dlg.showModal();$('#et').focus()}
 dlg.addEventListener('close',()=>{const k=S.cards[U.ed];
   if(k&&U.isNew&&!k.title.trim()){colOf(k.id).cards=colOf(k.id).cards.filter(x=>x!==k.id);delete S.cards[k.id]}// closed a blank new note: drop it
   else if(k){if(U.isNew)U.justPinned=k.id;if(!k.title.trim())k.title='Untitled';save()}
-  U.isNew=false;U.ed=null;renderView();
+  U.isNew=U.tried=false;U.ed=null;renderView();
   const n=U.justPinned&&$(`#board .note[data-id="${CSS.escape(U.justPinned)}"]`);U.justPinned=null;
   if(n){n.classList.add('squish');n.scrollIntoView({block:'nearest',inline:'nearest'});sfx('add');if(n.classList.contains('hide'))toast('Pinned, but the filter is hiding it.')}});
 function moveTo(k,to){const from=colOf(k.id);if(!to||from===to)return;from.cards=from.cards.filter(x=>x!==k.id);to.cards.push(k.id);
@@ -485,9 +484,8 @@ document.addEventListener('click',e=>{
     case'clearf':U.q='';$('#q').value='';U.fl.clear();U.fp.clear();U.fd='';$('#fd').value='';render();break;
     case'fl':case'fp':{const s=U[a];s.has(id)?s.delete(id):s.add(id);render();break}
     case'add':{const id=uid();S.cards[id]={id,title:'',desc:'',due:'',progress:0,color:NOTE[hash(id)%NOTE.length],labels:[],people:[],comments:[],made:Date.now()};col.cards.push(id);U.isNew=true;openCard(id);break}
-    case'go':{const f=$(`[data-need=${b.dataset.n}]`,dlg);f?.scrollIntoView({block:'center'});(f?.matches('input,textarea')?f:$('button,input',f))?.focus();break}
     case'pin':if(!k.title.trim()){toast('Give it a title first.');$('#et').focus();break}
-      if(needs(k).length&&!armed(b,`Pin anyway? ${needs(k).length} missing`))break;U.isNew=false;U.justPinned=k.id;save();dlg.close();break;
+      if(needs(k).length&&!b.dataset.armed){U.tried=true;updNeed();armed(b,'Pin anyway');$('.foot',dlg).scrollIntoView({block:'nearest'});break}U.isNew=false;U.justPinned=k.id;save();dlg.close();break;
     case'cancelnew':U.isNew=false;colOf(k.id).cards=colOf(k.id).cards.filter(x=>x!==k.id);delete S.cards[k.id];U.ed=null;dlg.close();break;
     case'report':{const txt=report();if(!txt){toast('Nothing to copy: no notes shown.');break}
       const show=()=>{setD.innerHTML=`<button class="btn ghosty x" data-act="close" aria-label="Close">X</button><div class="dlgin"><h2 class="dh">Copy this update</h2><p class="hint">Copying is blocked here. Select the text and copy it yourself.</p><textarea rows="14" readonly aria-label="Update text">${esc(txt)}</textarea></div>`;setD.showModal();$('textarea',setD).select()};

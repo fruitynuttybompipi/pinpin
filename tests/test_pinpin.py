@@ -21,16 +21,17 @@ with sync_playwright() as p:
 
     # + Note opens a blank editor; closing it blank leaves nothing behind
     pg.locator(".col").nth(0).locator("[data-act=add]").click()
-    assert pg.locator("#dlg .todo").count() == 1, "new-note checklist"
+    assert pg.locator("#dlg .need").count() == 0, "no nagging before Pin"
     pg.keyboard.press("Escape"); pg.wait_for_timeout(300)
     assert pg.locator(".note").count() == 7, "blank note dropped"
 
     # add a note to Ideas through the editor
     pg.locator(".col").nth(0).locator("[data-act=add]").click()
     pg.keyboard.type("Test note")
-    assert pg.locator("#dlg .todo [data-n=title].ok").count() == 1, "title ticked"
-    pg.locator("#dlg [data-act=pin]").click()          # first click warns about missing fields
+    pg.locator("#dlg [data-act=pin]").click()          # first click lists what's missing
     assert pg.locator("#dlg[open]").count() == 1, "pin asks first"
+    assert "due date" in pg.locator("#miss").inner_text() and "notes" not in pg.locator("#miss").inner_text().lower(), "missing message"
+    assert pg.locator("#dlg [data-need=desc].need").count() == 0, "notes optional"
     pg.locator("#dlg [data-act=pin]").click()
     pg.wait_for_timeout(300)
     assert pg.locator(".note", has_text="Test note").count() == 1, "note added"
