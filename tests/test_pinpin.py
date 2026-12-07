@@ -8,17 +8,32 @@ with sync_playwright() as p:
     b = p.chromium.launch()
     pg = b.new_page(viewport={"width": 1400, "height": 900})
     pg.on("pageerror", lambda e: errors.append(str(e)))
+    pg.add_init_script("navigator.clipboard.writeText=t=>{window.__copied=t;return Promise.resolve()}")
     pg.goto(url)
     pg.wait_for_timeout(800)
     assert pg.locator(".col").count() == 4, "seed lists"
     assert pg.locator(".note").count() == 7, "seed notes"
 
-    # add a note to Ideas
+    # urgency cues on the sample notes
+    assert pg.locator(".note.late", has_text="photo shoot").count() == 1, "late"
+    assert pg.locator(".note.urgent", has_text="photo shoot").count() == 1, "urgent label"
+    assert pg.locator(".note.soon", has_text="captions").count() == 1, "due soon"
+
+    # + Note opens a blank editor; closing it blank leaves nothing behind
+    pg.locator(".col").nth(0).locator("[data-act=add]").click()
+    assert pg.locator("#dlg .todo").count() == 1, "new-note checklist"
+    pg.keyboard.press("Escape"); pg.wait_for_timeout(300)
+    assert pg.locator(".note").count() == 7, "blank note dropped"
+
+    # add a note to Ideas through the editor
     pg.locator(".col").nth(0).locator("[data-act=add]").click()
     pg.keyboard.type("Test note")
-    pg.keyboard.press("Enter")
+    assert pg.locator("#dlg .todo [data-n=title].ok").count() == 1, "title ticked"
+    pg.locator("#dlg [data-act=pin]").click()          # first click warns about missing fields
+    assert pg.locator("#dlg[open]").count() == 1, "pin asks first"
+    pg.locator("#dlg [data-act=pin]").click()
+    pg.wait_for_timeout(300)
     assert pg.locator(".note", has_text="Test note").count() == 1, "note added"
-    pg.keyboard.press("Escape")
 
     # drag it to Done
     src = pg.locator(".note", has_text="Test note").bounding_box()
@@ -44,12 +59,22 @@ with sync_playwright() as p:
     pg.locator("#dlg .cform input").fill("Looks good")
     pg.locator("#dlg .cform input").press("Enter")
     pg.locator("#edue").fill(__import__("datetime").date.today().isoformat())
+    assert pg.locator("#prv").inner_text() == "100%", "done list sets 100%"
+    pg.locator("#epr").evaluate("e=>{e.value=35;e.dispatchEvent(new Event('input',{bubbles:true}))}")
+    assert pg.locator("#prv").inner_text() == "35%", "progress slider"
     pg.screenshot(path="shot_editor.png")
     pg.locator("#dlg [data-act=close]").last.click()
     n = pg.locator(".note", has_text="Test note")
     pg.wait_for_timeout(300)  # dialog close event re-renders async
     assert n.locator(".lab", has_text="Brand A").count() == 1, "label shown"
     assert n.locator(".due").count() == 1, "due shown"
+    assert "35%" in n.locator(".progrow").inner_text(), "progress on card"
+
+    # copy update as a message
+    pg.locator("#cbtn").click(); pg.wait_for_timeout(200)
+    txt = pg.evaluate("window.__copied")
+    assert "*DONE*" in txt and "PIC: Me" in txt and "35%" in txt and "Test note" in txt, txt
+    print(txt)
 
     # filter by the new label
     pg.locator("#fbtn").click()
