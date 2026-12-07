@@ -72,6 +72,7 @@ input[type=date]{cursor:pointer}
     <button class="btn ghosty" data-act="view" data-v="leave">On leave<span id="lvn"></span></button>
   </nav>
   <div class="tools">
+    <button class="btn ghosty" id="abtn" data-act="view" data-v="alerts" aria-label="Alerts"><span id="aicon"></span><span id="ann"></span></button>
     <button class="btn ghosty" id="fbtn" data-act="filt" aria-label="Filters"><span id="ficon"></span><span class="ftxt">Filter</span><span id="fn"></span></button>
     <button class="btn ghosty" id="cbtn" data-act="report" aria-label="Copy progress update"><span id="cicon"></span><span class="ftxt">Copy</span></button>
     <button class="btn ghosty" id="sbtn" data-act="sound" aria-label="Sound effects"></button>
@@ -230,6 +231,17 @@ body.dragging,body.dragging *{cursor:grabbing!important}
 @media(max-width:760px){.lgrid{grid-template-columns:minmax(0,1fr)}}
 </style>
 <section class="lvwrap" id="leave" hidden aria-label="On leave"></section>
+<style>
+#ann:empty{display:none}#ann{padding:2px 5px;font:10px "Press Start 2P",monospace;color:#fff;background:var(--red)}
+.ahead{display:flex;flex-wrap:wrap;align-items:center;gap:8px;max-width:760px;margin-bottom:14px}.ahead .lh{margin:0 auto 0 0}
+.alist{display:grid;gap:10px;max-width:760px;margin:0;padding:0;list-style:none}
+.alit{display:flex;align-items:center;gap:12px;width:100%;min-height:56px;padding:10px 12px;text-align:left;font-size:16px;color:var(--ink);background:var(--paper);border:0;box-shadow:var(--px);cursor:pointer;opacity:.7}
+.alit.new{opacity:1;background:#fff;box-shadow:var(--px),inset 7px 0 var(--red)}
+.alit small{display:block;font-size:14px;color:#6b5a4a}
+.ai{flex:none;display:grid;place-items:center;width:36px;height:36px;font:11px "Press Start 2P",monospace;border:2px solid var(--line)}
+.ai.soon{background:#ffe066}.ai.late{color:#fff;background:var(--red)}.ai.stale{background:#ced4da}.ai.leave{background:#8fd3ff}
+</style>
+<section class="lvwrap" id="alerts" hidden aria-label="Alerts"></section>
 
 <style>
 dialog{width:min(640px,94vw);max-height:90dvh;padding:0;border:0;overflow:visible;color:var(--ink);background:var(--paper);box-shadow:0 -4px var(--line),0 4px var(--line),-4px 0 var(--line),4px 0 var(--line),10px 12px 0 2px rgba(0,0,0,.35)}
@@ -316,6 +328,7 @@ const pinCache={};
 const pinSvg=(key,w=20)=>{const i=hash(key)%PINS.length,c=i+':'+w;return pinCache[c]??=px(PINR,{k:'#1d120a','#':PINS[i][0],d:PINS[i][1],w:'#fff'},w)};
 const K={k:'currentColor'};
 const ICON={
+  bell:px(['....k....','...kkk...','..kkkkk..','..kkkkk..','..kkkkk..','.kkkkkkk.','kkkkkkkkk','....k....'],K,16),
   bub:px(['.kkkkkkk.','k.......k','k.k.k.k.k','k.......k','.kkkkkkk.','..kk.....','.k.......'],K,16),
   lines:px(['kkkkkkkk','........','kkkkkk..','........','kkkkkkkk','........','kkkk....'],K,14),
   spk:px(['....k.....','...kk..k..','kkkkk...k.','kkkkk.k.k.','kkkkk.k.k.','kkkkk...k.','...kk..k..','....k.....'],K,20),
@@ -532,14 +545,44 @@ ${past.length?`<details><summary>Past leave (${past.length})</summary><ul class=
 function updLeaveDays(){const F=U.lf,e=$('#ldays');if(!e)return;const y=String(today().getFullYear()),tk=taken(F.person,y),n=F.from&&F.to&&F.to>=F.from?ldays(F):null;
   e.classList.toggle('bad',n===0);
   e.innerHTML=(n===null?'Pick the dates':n===0?noDays(F.from,F.half?F.from:F.to):`= ${n} working day${n>1?'s':''}`)+`<br><small>${esc(pname(F.person))} so far in ${y}: ${tk.AL} AL · ${tk.MC} MC</small>`}
-const renderView=()=>U.view==='board'?renderBoard():U.view==='cal'?renderCal():renderLeave();
+/* ---------- alerts ---------- */
+const DAY=864e5,STALE=/doing|review/i;
+let seen=new Set();try{seen=new Set(JSON.parse(localStorage.getItem('pinpin.seen'))||[])}catch(e){}
+const saveSeen=()=>{try{localStorage.setItem('pinpin.seen',JSON.stringify([...seen].slice(-500)))}catch(e){}};
+const touch=k=>{if(k)k.upd=Date.now()};
+const lastTouch=k=>Math.max(k.actAt||0,k.upd||0,k.made||0,...k.comments.map(c=>c.at||0));
+// everything that needs attention now; each alert has a stable key so "read" sticks
+function alerts(){
+  const out=[],now=Date.now(),q=k=>`"${k.title||'Untitled'}"`;
+  for(const c of S.cols){if(c.done)continue;
+    for(const id of c.cards){const k=S.cards[id];if(!k)continue;
+      if(k.due){const d=daysTo(k),due=pd(k.due).getTime();
+        if(d>=0&&d<=3)out.push({key:`soon:${id}:${k.due}:${d?'3':'0'}`,kind:'soon',id,at:d?Math.max(due-3*DAY,k.made||0):due,text:`${q(k)} is due ${d===0?'today':d===1?'tomorrow':'in '+d+' days'}`});
+        // overdue: a fresh reminder every 3 days until it's done
+        if(d<0){const n=Math.floor(-d/3);out.push({key:`late:${id}:${k.due}:${n}`,kind:'late',id,at:due+(n*3+1)*DAY,text:`${q(k)} is ${dtxt(-d)} overdue`})}}
+      if(STALE.test(c.name)){const t=lastTouch(k),idle=Math.floor((now-t)/DAY);
+        if(idle>=7){const n=Math.floor(idle/7);out.push({key:`stale:${id}:${n}`,kind:'stale',id,at:t+n*7*DAY,text:`${q(k)} in ${c.name} has had no update for ${dtxt(idle)}`})}}}}
+  for(const l of S.leave)if(l.made&&l.by!==S.me&&now-l.made<14*DAY)
+    out.push({key:'leave:'+l.id,kind:'leave',at:l.made,text:`${pname(l.person)} applied for ${l.type}: ${lrange(l)} (${dtxt(ldays(l))})`});
+  return out.sort((a,b)=>b.at-a.at)}
+const AI={soon:()=>ICON.clock,late:()=>'!',stale:()=>'Zz',leave:()=>'LV'};
+function renderAlerts(){const A=alerts(),pop='Notification' in window&&Notification.permission==='default';
+  $('#alerts').innerHTML=`<div class="ahead"><h2 class="lh">Alerts</h2>${A.some(a=>!seen.has(a.key))?'<button class="btn ghosty sm" data-act="readall">Mark all read</button>':''}${pop?'<button class="btn ghosty sm" data-act="popups">Pop-up alerts</button>':''}</div>
+<ul class="alist">${A.map(a=>`<li><button class="alit${seen.has(a.key)?'':' new'}" data-act="alert" data-k="${esc(a.key)}"${a.id?` data-id="${esc(a.id)}"`:''}><span class="ai ${a.kind}">${AI[a.kind]()}</span><span>${esc(a.text)}<small>${ago(a.at)}</small></span></button></li>`).join('')||'<p class="nope">All quiet. Nothing needs you.</p>'}</ul>`}
+// bell count, and a system pop-up for new ones while PINPIN is open in the background
+let popped=null;
+function updBell(){const A=alerts(),un=A.filter(a=>!seen.has(a.key));$('#ann').textContent=un.length||'';$('#abtn').setAttribute('aria-label',`Alerts${un.length?', '+un.length+' new':''}`);
+  if(popped)for(const a of un)if(!popped.has(a.key)){popped.add(a.key);try{if(Notification.permission==='granted'&&document.hidden)new Notification('PINPIN',{body:a.text,icon:'icon-192.png',tag:a.key})}catch(e){}}
+  popped??=new Set(un.map(a=>a.key))}
+setInterval(updBell,6e4);
+const renderView=()=>U.view==='board'?renderBoard():U.view==='cal'?renderCal():U.view==='leave'?renderLeave():renderAlerts();
 let tView;const laterView=()=>{clearTimeout(tView);tView=setTimeout(renderView,150)};
 function renderFilters(){
   $('#farch').classList.toggle('on',U.arch);$('#farch').setAttribute('aria-pressed',U.arch);
   $('#fl').innerHTML=S.labels.map(l=>`<button class="chip${U.fl.has(l.id)?' on':''}" style="--c:${esc(l.color)}" data-act="fl" data-id="${esc(l.id)}" aria-pressed="${U.fl.has(l.id)}">${esc(l.name)}</button>`).join('');
   $('#fp').innerHTML=S.people.map(p=>`<button class="chip${U.fp.has(p.id)?' on':''}" style="--c:${esc(p.color)}" data-act="fp" data-id="${esc(p.id)}" aria-pressed="${U.fp.has(p.id)}">${avaHTML(p)}${esc(p.name)}</button>`).join('')}
 function render(){
-  board.hidden=$('#jump').hidden=U.view!=='board';$('#cal').hidden=U.view!=='cal';$('#leave').hidden=U.view!=='leave';renderRemind();
+  board.hidden=$('#jump').hidden=U.view!=='board';$('#cal').hidden=U.view!=='cal';$('#leave').hidden=U.view!=='leave';$('#alerts').hidden=U.view!=='alerts';$('#abtn').classList.toggle('on',U.view==='alerts');renderRemind();updBell();
   $$('[data-act=view]').forEach(b=>{b.classList.toggle('on',b.dataset.v===U.view);b.setAttribute('aria-pressed',b.dataset.v===U.view)});
   $('#fbtn').classList.toggle('on',U.showF);$('#fbtn').setAttribute('aria-expanded',U.showF);
   $('#fn').textContent=nFilters()?'·'+nFilters():'';
@@ -577,7 +620,7 @@ dlg.addEventListener('close',()=>{const k=S.cards[U.ed];
   U.isNew=U.tried=false;U.ed=null;renderView();
   const n=U.justPinned&&$(`#board .note[data-id="${CSS.escape(U.justPinned)}"]`);U.justPinned=null;
   if(n){n.classList.add('squish');n.scrollIntoView({block:'nearest',inline:'nearest'});sfx('add');if(n.classList.contains('hide'))toast('Pinned, but the filter is hiding it.')}});
-function moveTo(k,to){const from=colOf(k.id);if(!to||from===to)return;from.cards=from.cards.filter(x=>x!==k.id);to.cards.push(k.id);setPos(to,k.id);onMove(k,from,to);
+function moveTo(k,to){const from=colOf(k.id);if(!to||from===to)return;touch(k);from.cards=from.cards.filter(x=>x!==k.id);to.cards.push(k.id);setPos(to,k.id);onMove(k,from,to);
   if(to.done&&!from.done){rerender(dlg,edHTML);sfx('done')}else sfx('drop');save();laterView()}
 
 /* ---------- settings ---------- */
@@ -612,6 +655,9 @@ document.addEventListener('click',e=>{
   switch(a){
     case'view':U.view=b.dataset.v;render();break;
     case'farch':U.arch=!U.arch;render();break;
+    case'alert':seen.add(b.dataset.k);saveSeen();if(b.dataset.id)openCard(b.dataset.id);else{U.view='leave';}render();break;
+    case'readall':alerts().forEach(a=>seen.add(a.key));saveSeen();render();break;
+    case'popups':try{Notification.requestPermission().then(()=>render())}catch(err){}break;
     case'signin':sb.auth.signInWithOAuth({provider:'google',options:{redirectTo:location.origin+location.pathname,queryParams:{prompt:'select_account',...(CFG.emailDomain?{hd:CFG.emailDomain}:{})}}});break;
     case'signout':sb.auth.signOut().finally(()=>location.reload());break;
     case'ltype':U.lf.type=b.dataset.t;renderLeave();break;
@@ -640,10 +686,10 @@ document.addEventListener('click',e=>{
       col.cards.forEach(x=>delete S.cards[x]);S.cols=S.cols.filter(c=>c!==col);U.menu=null;sfx('del');save();renderBoard();break;
     case'mon':{const d=+b.dataset.d;U.calM=d?new Date(U.calM.getFullYear(),U.calM.getMonth()+d,1):(t=>(t.setDate(1),t))(today());renderCal();break}
     case'close':b.closest('dialog').close();break;
-    case'ncolor':k.color=b.dataset.c;save();rerender(dlg,edHTML);laterView();break;
-    case'nodue':k.due='';save();rerender(dlg,edHTML);laterView();break;
-    case'tlab':k.labels=tog(k.labels,id);save();rerender(dlg,edHTML);laterView();break;
-    case'tper':k.people=tog(k.people,id);save();rerender(dlg,edHTML);laterView();break;
+    case'ncolor':k.color=b.dataset.c;touch(k);save();rerender(dlg,edHTML);laterView();break;
+    case'nodue':k.due='';touch(k);save();rerender(dlg,edHTML);laterView();break;
+    case'tlab':k.labels=tog(k.labels,id);touch(k);save();rerender(dlg,edHTML);laterView();break;
+    case'tper':k.people=tog(k.people,id);touch(k);save();rerender(dlg,edHTML);laterView();break;
     case'delcard':if(!armed(b,'Sure? Click again'))break;colOf(k.id).cards=colOf(k.id).cards.filter(x=>x!==k.id);delete S.cards[k.id];U.ed=null;sfx('del');save();dlg.close();break;
     case'delper':S.people=S.people.filter(p=>p.id!==id);Object.values(S.cards).forEach(c=>c.people=c.people.filter(x=>x!==id));U.fp.delete(id);save();rerender(setD,setHTML);break;
     case'dellab':S.labels=S.labels.filter(l=>l.id!==id);Object.values(S.cards).forEach(c=>c.labels=c.labels.filter(x=>x!==id));U.fl.delete(id);save();rerender(setD,setHTML);break;
@@ -667,8 +713,8 @@ document.addEventListener('input',e=>{
     if(t.dataset.l==='from'){const to=$('#lto');to.min=F.from;if(F.half||!F.to||F.to<F.from)to.value=F.to=F.from}
     updLeaveDays();return}
   if(t.id==='q'){U.q=t.value;$('#fn').textContent=nFilters()?'·'+nFilters():'';laterView();return}
-  if(k&&(t.dataset.f==='title'||t.dataset.f==='desc')){k[t.dataset.f]=t.value;updNeed();save();laterView();return}
-  if(k&&t.dataset.f==='progress'){const old=k.progress;k.progress=+t.value;t.style.setProperty('--p',k.progress+'%');t.style.setProperty('--pc',pcolor(k.progress));$('#prv').textContent=k.progress+'%';
+  if(k&&(t.dataset.f==='title'||t.dataset.f==='desc')){k[t.dataset.f]=t.value;touch(k);updNeed();save();laterView();return}
+  if(k&&t.dataset.f==='progress'){const old=k.progress;k.progress=+t.value;touch(k);t.style.setProperty('--p',k.progress+'%');t.style.setProperty('--pc',pcolor(k.progress));$('#prv').textContent=k.progress+'%';
     if(k.progress===100&&old<100)sfx('done');save();laterView();return}
   if(t.dataset.pn){per(t.dataset.pn).name=t.value;save();return}
   if(t.dataset.pe){per(t.dataset.pe).email=t.value.trim().toLowerCase();save();return}
@@ -677,7 +723,7 @@ document.addEventListener('input',e=>{
 document.addEventListener('change',e=>{
   const t=e.target,k=S.cards[U.ed];
   if(t.id==='fd'){U.fd=t.value;render();return}
-  if(k&&t.dataset.f==='due'){k.due=t.value;save();rerender(dlg,edHTML);laterView();return}
+  if(k&&t.dataset.f==='due'){k.due=t.value;touch(k);save();rerender(dlg,edHTML);laterView();return}
   if(k&&t.dataset.f==='col'){moveTo(k,S.cols.find(c=>c.id===t.value));return}
   if(t.name==='me'){S.me=t.value;save();rerender(setD,setHTML);return}
   if(t.id==='rf'&&t.files[0])t.files[0].text().then(x=>{$('#rt').value=x;toast('Backup loaded. Press Restore backup.')})
@@ -687,10 +733,10 @@ document.addEventListener('submit',e=>{
   if(f.id==='lform'){const F=U.lf,bad=m=>{toast(m);sfx('del')};
     if(!per(F.person))return bad('Pick who is taking leave.');if(!F.from||!F.to)return bad('Pick the From and To dates.');
     if(F.to<F.from)return bad('To date is before From date.');const n=ldays(F);if(!n)return bad(noDays(F.from,F.half?F.from:F.to)+'.');
-    S.leave.push({id:uid(),person:F.person,type:F.type,half:F.half,from:F.from,to:F.half?F.from:F.to,reason:F.reason.trim(),made:Date.now()});
+    S.leave.push({id:uid(),person:F.person,type:F.type,half:F.half,from:F.from,to:F.half?F.from:F.to,reason:F.reason.trim(),made:Date.now(),by:S.me});
     toast(`Leave added: ${pname(F.person)}, ${F.type}, ${dtxt(n)}.`);U.lf={...F,from:'',to:'',reason:''};sfx('add');save();render();return}
   const v=(f.querySelector('textarea,input')?.value||'').trim();if(!v)return;
-  if(f.classList.contains('cform')){const k=S.cards[U.ed];k.comments.push({id:uid(),by:S.me,name:per(S.me)?.name||'Me',text:v,at:Date.now()});save();rerender(dlg,edHTML);$('.dlgin',dlg).scrollTop=1e6;$('.cform input',dlg).focus();laterView();return}
+  if(f.classList.contains('cform')){const k=S.cards[U.ed];touch(k);k.comments.push({id:uid(),by:S.me,name:per(S.me)?.name||'Me',text:v,at:Date.now()});save();rerender(dlg,edHTML);$('.dlgin',dlg).scrollTop=1e6;$('.cform input',dlg).focus();laterView();return}
   if(f.classList.contains('sadd')){const kind=f.dataset.kind,arr=kind==='per'?S.people:S.labels,em=($('.pe',f)?.value||'').trim().toLowerCase();
     if(REMOTE&&kind==='per'&&!(em.endsWith('@'+(CFG.emailDomain||''))&&em.indexOf('@')>0)){toast(`Add their @${CFG.emailDomain} email too.`);return}
     arr.push({id:uid(),name:v,color:PAL[(arr.length*3)%PAL.length],...(kind==='per'&&REMOTE?{email:em}:{})});save();rerender(setD,setHTML);$(`.sadd[data-kind=${kind}] input`,setD).focus()}
@@ -746,7 +792,7 @@ function end(cancel){
   d.g.remove();document.body.classList.remove('dragging');
   const body=d.el.closest('.cbody'),from=colOf(d.id),to=S.cols.find(c=>c.id===body?.dataset.col);
   const moved=!cancel&&to;
-  if(moved){const order=[...body.querySelectorAll('.note')].map(n=>n.dataset.id);from.cards=from.cards.filter(x=>x!==d.id);to.cards=order;setPos(to,d.id);if(from!==to)onMove(S.cards[d.id],from,to);save()}
+  if(moved){const order=[...body.querySelectorAll('.note')].map(n=>n.dataset.id);from.cards=from.cards.filter(x=>x!==d.id);to.cards=order;setPos(to,d.id);if(from!==to)touch(S.cards[d.id]);if(from!==to)onMove(S.cards[d.id],from,to);save()}
   renderBoard();
   const el=$(`#board .note[data-id="${CSS.escape(d.id)}"]`);if(!el)return;
   if(moved&&to.done&&!from.done)celebrate(el);else{el.classList.add('squish');sfx('drop')}
@@ -801,7 +847,7 @@ async function pull(){
   for(const x of cm.sort((a,b)=>a.created_at.localeCompare(b.created_at)))S.cards[x.card_id]?.comments.push({id:x.id,by:x.author,name:x.author_name,text:x.body,at:ts(x.created_at)});
   const order=c.slice().sort((a,b)=>a.pos-b.pos||a.created_at.localeCompare(b.created_at));
   S.cols=l.sort((a,b)=>a.pos-b.pos).map(x=>({id:x.id,name:x.name,done:x.is_done,limit:x.wip_limit,cards:order.filter(k=>k.list_id===x.id).map(k=>k.id)}));
-  S.leave=lv.map(x=>({id:x.id,person:x.member,type:x.type,half:x.half,from:x.date_from,to:x.date_to,reason:x.reason}));
+  S.leave=lv.map(x=>({id:x.id,person:x.member,type:x.type,half:x.half,from:x.date_from,to:x.date_to,reason:x.reason,made:ts(x.created_at),by:x.created_by}));
   base=rows();
   if(U.ed&&!S.cards[U.ed])dlg.close();
   render();return true}
@@ -835,7 +881,7 @@ async function boot(){
 {const c=document.createElement('canvas');c.width=c.height=48;const x=c.getContext('2d');
   for(let i=0;i<2304;i++){const r=Math.random();if(r<.17){x.fillStyle=r<.1?'rgba(0,0,0,.14)':'rgba(255,255,255,.1)';x.fillRect(i%48,i/48|0,1,1)}}
   document.body.style.setProperty('--tex',`url(${c.toDataURL()})`)}
-$('#logopin').innerHTML=pinSvg('logo',26);$('#ficon').innerHTML=ICON.funnel;$('#cicon').innerHTML=ICON.clip;$('#setbtn').innerHTML=ICON.dots;
+$('#logopin').innerHTML=pinSvg('logo',26);$('#ficon').innerHTML=ICON.funnel;$('#cicon').innerHTML=ICON.clip;$('#setbtn').innerHTML=ICON.dots;$('#aicon').innerHTML=ICON.bell;
 if(!REMOTE)S.cols.forEach(archiveDone);
 render();
 if(REMOTE)boot();

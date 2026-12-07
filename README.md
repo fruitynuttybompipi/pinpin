@@ -7,6 +7,7 @@ A pixel-art corkboard kanban board for the DC team. Tasks are sticky notes held 
 - Calendar view with leave and Selangor public holidays
 - On leave tab: AL / MC, half days, working-day counts, reminders the working day before
 - Copy button: a ready-to-paste **DC Weekly Update** for chat
+- Alerts (bell): someone applied for leave, notes due within 3 days and on the day, overdue notes every 3 days, notes in Doing or Review with no update for 7 days
 - Done keeps at most 20 notes: the 10 oldest are archived when it passes 20, and notes done 3+ weeks ago are archived. See them with **Filter > Archived**.
 
 ## Team mode (Google sign-in, company accounts only)
@@ -41,5 +42,6 @@ python3 tests/test_pinpin.py index.html    # single-device board
 python3 tests/test_phone.py index.html     # phone layout
 python3 tests/test_archive.py index.html   # Done auto-archive
 python3 tests/test_team.py index.html      # team mode against a fake Supabase
+python3 tests/test_alerts.py index.html    # Alerts tab
 ```
 Database rules (Postgres 16): load `tests/db/stub.sql`, then `schema.sql`, then run `tests/db/rls_test.sql` and `tests/db/arch_test.sql` with psql.
