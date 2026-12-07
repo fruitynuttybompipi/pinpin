@@ -1,3 +1,4 @@
+do $$ begin if not exists (select 1 from pg_roles where rolname = 'service_role') then create role service_role nologin; end if; end $$;
 -- Stand-in for the Supabase pieces schema.sql expects (roles, auth.jwt, realtime publication, the content calendar team table).
 create schema extensions;
 -- minimal stand-in for the Supabase bits schema.sql relies on

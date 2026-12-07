@@ -240,6 +240,8 @@ create policy "delete" on public.pp_leave for delete to authenticated using (pub
 revoke all on public.pp_members, public.pp_lists, public.pp_labels, public.pp_cards, public.pp_comments, public.pp_leave from anon;
 grant usage on schema public to authenticated;
 grant select, insert, update, delete on public.pp_members, public.pp_lists, public.pp_labels, public.pp_cards, public.pp_comments, public.pp_leave to authenticated;
+-- the daily GitHub backup (pinpin-data repo) reads every table with the Supabase secret key
+grant select on public.pp_members, public.pp_lists, public.pp_labels, public.pp_cards, public.pp_comments, public.pp_leave to service_role;
 revoke execute on function public.pp_me(), public.pp_is_owner(), public.pp_whoami() from public, anon;
 grant execute on function public.pp_email(), public.pp_me(), public.pp_is_owner(), public.pp_whoami() to authenticated;
 
