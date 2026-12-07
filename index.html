@@ -305,6 +305,14 @@ dialog::backdrop{background:rgba(20,10,4,.6)}
 .fab:hover{transform:translateY(-3px)}.fab:active{transform:translate(2px,3px);box-shadow:1px 2px 0 rgba(0,0,0,.35)}
 </style>
 <a class="fab" id="ccl" href="https://fruitynuttybompipi.github.io/content-calendar/" target="_blank" rel="noopener" title="Content Calendar" aria-label="Content Calendar (opens in a new tab)"><span id="ccicon"></span></a>
+<style>
+.pet{position:fixed;left:0;bottom:calc(4px + env(safe-area-inset-bottom));z-index:41;margin:0;padding:0;line-height:0;border:0;background:none;cursor:pointer;filter:drop-shadow(3px 3px 0 rgba(0,0,0,.28))}
+.pet .psp{display:block}.pet.left .psp{transform:scaleX(-1)}
+.pbub{position:absolute;bottom:100%;left:50%;transform:translateX(-50%);margin-bottom:8px;padding:6px 8px;white-space:nowrap;font:10px/1.4 "Press Start 2P",monospace;color:var(--ink);background:var(--paper);box-shadow:var(--px)}
+.pfx{position:fixed;z-index:36;pointer-events:none;line-height:0;font:13px "Press Start 2P",monospace;color:var(--on)}
+.note.bonk{animation:bonk .6s steps(6)}.note.bonk .pin{animation:pop .6s steps(8)}
+@keyframes bonk{20%{rotate:-8deg;translate:0 -8px}50%{rotate:6deg}80%{rotate:-3deg}}
+</style>
 <div class="toast" id="toast" role="status" hidden></div>
 <style>
 .gate{position:fixed;inset:0;z-index:95;display:grid;place-items:center;padding:20px;background:radial-gradient(ellipse at 50% 0,var(--lamp),transparent 65%),var(--tex,linear-gradient(transparent,transparent)) 0 0/192px,var(--cork)}
@@ -606,6 +614,57 @@ function updBell(){const A=alerts(),un=A.filter(a=>!seen.has(a.key));$('#ann').t
   if(popped)for(const a of un)if(!popped.has(a.key)){popped.add(a.key);try{if(Notification.permission==='granted'&&document.hidden)new Notification('PINPIN',{body:a.text,icon:'icon-192.png',tag:a.key})}catch(e){}}
   popped??=new Set(un.map(a=>a.key))}
 setInterval(updBell,6e4);
+
+/* ---------- pets: Oreo the naughty cat and Kaya the lazy corgi stroll along the bottom ---------- */
+const CATTOP=["..k........k..k.","..k.......kbkkbk","..k.......kbbbbk"],CATBODY=["..kkkkkkkkkbbpbk","..kbbbbbbbbbbbk.","..kbbbbbbbbbbbk.","..kbbbbbbbbbbbk.","...kbbkkkkkbbk.."];
+const CATLEG={a:["..kwk.....kwk...","..kk......kk...."],b:["...kwk...kwk....","...kk....kk....."]};
+const DOGTOP=["............k..k..","...........kokkok.","...........koooook"],DOGBODY=[".kkkkkkkkkkkowwwkk","kooooooooooooowwk.","kooooooooooooowk..","kooooooowwwwwwwk..",".kkkkkkkkkkkkkkk.."];
+const DOGLEG={a:["..kwk.......kwk...","..kk........kk...."],b:["...kwk.....kwk....","...kk......kk....."]};
+const CK={k:'#1d120a',b:'#3a3a48',y:'#ffe066',p:'#ff9ec7',w:'#fff'},DK={k:'#1d120a',o:'#f2a24a',w:'#fff',d:'#b8691f'};
+const CATF={a:px([...CATTOP,"..k.......kbybyk",...CATBODY,...CATLEG.a],CK,64),b:px([...CATTOP,"..k.......kbybyk",...CATBODY,...CATLEG.b],CK,64),
+  happy:px([...CATTOP,"..k.......kbkbkk",...CATBODY,...CATLEG.b],CK,64)};
+const DOGF={a:px([...DOGTOP,"...........kokokok",...DOGBODY,...DOGLEG.a],DK,72),b:px([...DOGTOP,"...........kokokok",...DOGBODY,...DOGLEG.b],DK,72),
+  happy:px([...DOGTOP,"...........kododok",...DOGBODY,...DOGLEG.a],DK,72),sleep:px(["..................","..................",...DOGTOP,"...........kododok",...DOGBODY],DK,72)};
+const HEART=px([".kk.kk.","krrkrrk","krrrrrk",".krrrk.","..krk..","...k..."],{k:'#1d120a',r:'#ff4d4d'},21);
+const petsOn=()=>{try{return localStorage.getItem('pinpin.pets')!=='off'}catch(e){return true}};
+const pick=a=>a[Math.random()*a.length|0];
+let pets=[],tPet,petT=0;
+function schedulePet(ms){clearTimeout(tPet);tPet=setTimeout(spawnPet,ms)}
+function spawnPet(){schedulePet(6e4+Math.random()*12e4);// next visit in 1 to 3 minutes
+  if(!petsOn()||matchMedia('(prefers-reduced-motion: reduce)').matches||document.hidden||!$('#gate').hidden||pets.length>1)return;
+  const kind=pets[0]?(pets[0].kind==='cat'?'dog':'cat'):pick(['cat','dog']),cat=kind==='cat';
+  const P={kind,name:cat?'Oreo':'Kaya',speed:cat?90:30,fr:cat?CATF:DOGF,w:cat?64:72,dir:pick([1,-1]),state:'walk',until:0,born:performance.now(),frame:'',el:document.createElement('button')};
+  P.x=P.dir>0?-P.w:innerWidth;P.el.type='button';P.el.className='pet';P.el.setAttribute('aria-label',`Pet ${P.name} the ${cat?'cat':'corgi'}`);
+  P.el.innerHTML='<span class="psp"></span><span class="pbub" hidden></span>';P.el.addEventListener('click',()=>petPet(P));
+  document.body.append(P.el);pets.push(P);if(pets.length===1){petT=0;requestAnimationFrame(petLoop)}}
+function say(P,t){const b=$('.pbub',P.el);b.textContent=t;b.hidden=false;clearTimeout(P.tb);P.tb=setTimeout(()=>b.hidden=true,2000)}
+function fx(P,html,n,dy){for(let i=0;i<n;i++){const e=document.createElement('i');e.className='pfx';e.innerHTML=html;const r=P.el.getBoundingClientRect();
+  e.style.left=r.left+r.width*(.3+Math.random()*.5)+'px';e.style.top=r.top+'px';document.body.append(e);
+  e.animate([{transform:'translate(0,0)',opacity:1},{transform:`translate(${(Math.random()-.5)*30}px,${dy}px)`,opacity:0}],{duration:1100+i*200,easing:'steps(10)'}).onfinish=()=>e.remove()}}
+function knock(P,t){P.state='knock';P.frame='b';P.until=t+1600;
+  const notes=[...document.querySelectorAll('#board .note:not(.hide):not(.ph)')].filter(n=>{const r=n.getBoundingClientRect();return r.bottom>0&&r.top<innerHeight});
+  const n=U.view==='board'&&pick(notes);// naughty, but only for show: the note itself is untouched
+  if(n){n.classList.remove('bonk');void n.offsetWidth;n.classList.add('bonk');say(P,pick(['*bonk*','oops.','mrrp!','that was not me.']))}else say(P,pick(['mrrp?','*knocks your pen off*','meow.']))}
+function petPet(P){const t=performance.now();fx(P,HEART,3,-70);
+  if(P.kind==='cat'){if(P.state==='run')return;
+    if(Math.random()<.4){say(P,'HSSS!');P.state='run';P.dir=P.x+P.w/2<innerWidth/2?-1:1;return}
+    P.state='happy';P.frame='happy';P.until=t+1800;say(P,pick(['prrrr','*headbutts you*','ok, one more','prrt?']));return}
+  const slept=P.state==='sleep';P.state='happy';P.frame='happy';P.until=t+2200;
+  say(P,slept?pick(['...pats?','*wakes up wiggling*']):pick(['more pats pls','*rolls over*','good human','*happy loaf*']));
+  if(Math.random()<.5)P.nap=t+2300}
+function petLoop(t){const dt=Math.min(.05,(t-(petT||t))/1000);petT=t;
+  for(const P of [...pets]){const age=t-P.born,moving=P.state==='walk'||P.state==='run';
+    if(moving){P.x+=P.dir*P.speed*(P.state==='run'?3.5:1)*dt;P.frame=Math.floor(t/(P.kind==='cat'?150:280))%2?'a':'b';
+      if(P.dir>0?P.x>innerWidth+10:P.x<-P.w-10){P.el.remove();pets=pets.filter(q=>q!==P);continue}
+      // once well on screen, now and then stop: the cat makes trouble, the corgi naps
+      if(P.state==='walk'&&age>2500&&age<45e3&&t>P.until&&P.x>20&&P.x<innerWidth-P.w-20&&Math.random()<dt*(P.kind==='cat'?.3:.2)){
+        if(P.kind==='cat')knock(P,t);else{P.state='sleep';P.frame='sleep';P.until=t+8e3+Math.random()*8e3;say(P,'*yawn*')}}}
+    else if(P.nap&&t>P.nap){P.nap=0;P.state='sleep';P.frame='sleep';P.until=t+9e3}
+    else if(t>P.until&&P.state!=='walk'){P.state='walk';P.until=t+4e3}
+    if(P.state==='sleep'&&Math.random()<dt*.9)fx(P,'z',1,-50);
+    if(P.shown!==P.frame){P.shown=P.frame;$('.psp',P.el).innerHTML=P.fr[P.frame]}
+    P.el.classList.toggle('left',P.dir<0);P.el.style.transform=`translate(${P.x}px,0)`}
+  if(pets.length)requestAnimationFrame(petLoop)}
 const renderView=()=>U.view==='board'?renderBoard():U.view==='cal'?renderCal():renderLeave();
 let tView;const laterView=()=>{clearTimeout(tView);tView=setTimeout(renderView,150)};
 function renderFilters(){
@@ -662,6 +721,7 @@ ${OWNER?`<form class="sadd${REMOTE?' two':''}" data-kind="per"><input placeholde
 ${REMOTE&&OWNER?'<p class="hint">Only people listed here can sign in, with their company Google account.</p>':''}
 <span class="lbl">Labels</span>${S.labels.map(l=>OWNER?`<div class="srow"><button class="sw" style="background:${esc(l.color)}" data-act="lcolor" data-id="${esc(l.id)}" aria-label="Change colour of ${esc(l.name)}"></button><input data-ln="${esc(l.id)}" value="${esc(l.name)}" aria-label="Label name"><button class="btn ghosty sm" data-act="dellab" data-id="${esc(l.id)}" aria-label="Delete label ${esc(l.name)}">X</button></div>`:`<div class="srow"><span class="sw" style="background:${esc(l.color)}"></span><span>${esc(l.name)}</span></div>`).join('')}
 <form class="sadd" data-kind="lab"><input placeholder="Add a label" aria-label="New label name"><button class="btn">Add</button></form>
+<span class="lbl">Board pets</span><label class="me"><input type="checkbox" id="petsOn"${petsOn()?' checked':''}> Let Oreo the cat and Kaya the corgi visit this board</label>
 <span class="lbl">Backup</span><p class="hint">${REMOTE?'The team board is saved online. Copy backup saves what you can see.':'Your board lives in this browser only. Copy a backup now and then; paste it here or load the file to restore.'}</p>
 <div class="row"><button class="btn" data-act="copy">Copy backup</button>${!REMOTE||OWNER?'<label class="btn ghosty">Load file<input type="file" id="rf" accept=".json,.txt,application/json" hidden></label>':''}</div>
 ${!REMOTE||OWNER?`<textarea id="rt" rows="3" placeholder="…or paste a backup here" aria-label="Paste a backup"></textarea>
@@ -758,6 +818,7 @@ document.addEventListener('change',e=>{
   if(k&&t.dataset.f==='due'){k.due=t.value;touch(k);save();rerender(dlg,edHTML);laterView();return}
   if(k&&t.dataset.f==='col'){moveTo(k,S.cols.find(c=>c.id===t.value));return}
   if(t.name==='me'){S.me=t.value;save();rerender(setD,setHTML);return}
+  if(t.id==='petsOn'){try{localStorage.setItem('pinpin.pets',t.checked?'on':'off')}catch(err){}if(t.checked)schedulePet(1500);else{pets.forEach(P=>P.el.remove());pets=[]}return}
   if(t.id==='rf'&&t.files[0])t.files[0].text().then(x=>{$('#rt').value=x;toast('Backup loaded. Press Restore backup.')})
 });
 document.addEventListener('submit',e=>{
@@ -917,6 +978,7 @@ async function boot(){
 $('#logopin').innerHTML=px(PINR,{k:'#fff7e2','#':'#ff4d4d',d:'#a82222',w:'#fff'},26);$('#ficon').innerHTML=ICON.funnel;$('#cicon').innerHTML=ICON.clip;$('#setbtn').innerHTML=ICON.dots;$('#aicon').innerHTML=ICON.bell;$('#ccicon').innerHTML=px(['.k.....k.','kkkkkkkkk','k.......k','kkkkkkkkk','k.k.k.k.k','k.......k','k.k.k.k.k','kkkkkkkkk'],K,26);
 if(!REMOTE)S.cols.forEach(archiveDone);
 render();
+schedulePet(15e3);
 if(REMOTE)boot();
 }
 </script>
