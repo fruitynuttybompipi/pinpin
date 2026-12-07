@@ -28,7 +28,7 @@ html,body{height:100%}body{height:100dvh}
 body{margin:0;display:flex;flex-direction:column;overflow:hidden;color:var(--on);font:17px/1.4 "Pixelify Sans",system-ui,sans-serif;image-rendering:pixelated;background:radial-gradient(ellipse at 50% 0,var(--lamp),transparent 65%),var(--tex,linear-gradient(transparent,transparent)) 0 0/192px,var(--cork)}
 button,input,select,textarea{font:inherit;color:inherit}
 :focus-visible{outline:3px dashed var(--red);outline-offset:4px}
-.btn{font:12px/1.3 "Press Start 2P",monospace;color:var(--ink);background:#ffe066;border:0;margin:3px;padding:10px 12px;min-height:44px;display:inline-flex;align-items:center;gap:8px;cursor:pointer;box-shadow:var(--px),4px 6px 0 2px rgba(0,0,0,.3)}
+.btn{text-decoration:none;font:12px/1.3 "Press Start 2P",monospace;color:var(--ink);background:#ffe066;border:0;margin:3px;padding:10px 12px;min-height:44px;display:inline-flex;align-items:center;gap:8px;cursor:pointer;box-shadow:var(--px),4px 6px 0 2px rgba(0,0,0,.3)}
 .btn:active{transform:translate(3px,4px);box-shadow:var(--px)}
 .btn.ghosty{background:var(--paper)}.btn.on{background:var(--red);color:#fff}.btn.danger{background:var(--red);color:#fff}
 .btn.sm{min-height:36px;padding:6px 9px}
@@ -72,6 +72,7 @@ input[type=date]{cursor:pointer}
     <button class="btn ghosty" data-act="view" data-v="leave">On leave<span id="lvn"></span></button>
   </nav>
   <div class="tools">
+    <a class="btn ghosty" id="ccl" href="https://fruitynuttybompipi.github.io/content-calendar/" aria-label="Content Calendar"><span id="ccicon"></span><span class="ftxt">Content Calendar</span></a>
     <button class="btn ghosty" id="abtn" data-act="view" data-v="alerts" aria-label="Alerts"><span id="aicon"></span><span id="ann"></span></button>
     <button class="btn ghosty" id="fbtn" data-act="filt" aria-label="Filters"><span id="ficon"></span><span class="ftxt">Filter</span><span id="fn"></span></button>
     <button class="btn ghosty" id="cbtn" data-act="report" aria-label="Copy progress update"><span id="cicon"></span><span class="ftxt">Copy</span></button>
@@ -239,7 +240,7 @@ body.dragging,body.dragging *{cursor:grabbing!important}
 .alit.new{opacity:1;background:#fff;box-shadow:var(--px),inset 7px 0 var(--red)}
 .alit small{display:block;font-size:14px;color:#6b5a4a}
 .ai{flex:none;display:grid;place-items:center;width:36px;height:36px;font:11px "Press Start 2P",monospace;border:2px solid var(--line)}
-.ai.soon{background:#ffe066}.ai.late{color:#fff;background:var(--red)}.ai.stale{background:#ced4da}.ai.leave{background:#8fd3ff}
+.ai.soon{background:#ffe066}.ai.tag,.ai.weekly{background:#c9a8ff}.ai.cm{background:#8ef0b8}.ai.done{background:#69db7c}.ai.wip{background:#ffb35c}.ai.late{color:#fff;background:var(--red)}.ai.stale{background:#ced4da}.ai.leave{background:#8fd3ff}
 </style>
 <section class="lvwrap" id="alerts" hidden aria-label="Alerts"></section>
 
@@ -328,6 +329,7 @@ const pinCache={};
 const pinSvg=(key,w=20)=>{const i=hash(key)%PINS.length,c=i+':'+w;return pinCache[c]??=px(PINR,{k:'#1d120a','#':PINS[i][0],d:PINS[i][1],w:'#fff'},w)};
 const K={k:'currentColor'};
 const ICON={
+  cal:px(['.k.....k.','kkkkkkkkk','k.......k','kkkkkkkkk','k.k.k.k.k','k.......k','k.k.k.k.k','kkkkkkkkk'],K,16),
   bell:px(['....k....','...kkk...','..kkkkk..','..kkkkk..','..kkkkk..','.kkkkkkk.','kkkkkkkkk','....k....'],K,16),
   bub:px(['.kkkkkkk.','k.......k','k.k.k.k.k','k.......k','.kkkkkkk.','..kk.....','.k.......'],K,16),
   lines:px(['kkkkkkkk','........','kkkkkk..','........','kkkkkkkk','........','kkkk....'],K,14),
@@ -563,12 +565,22 @@ function alerts(){
       if(STALE.test(c.name)){const t=lastTouch(k),idle=Math.floor((now-t)/DAY);
         if(idle>=7){const n=Math.floor(idle/7);out.push({key:`stale:${id}:${n}`,kind:'stale',id,at:t+n*7*DAY,text:`${q(k)} in ${c.name} has had no update for ${dtxt(idle)}`})}}}}
   for(const l of S.leave)if(l.made&&l.by!==S.me&&now-l.made<14*DAY)
-    out.push({key:'leave:'+l.id,kind:'leave',at:l.made,text:`${pname(l.person)} applied for ${l.type}: ${lrange(l)} (${dtxt(ldays(l))})`});
+    out.push({key:'leave:'+l.id,kind:'leave',go:'leave',at:l.made,text:`${pname(l.person)} applied for ${l.type}: ${lrange(l)} (${dtxt(ldays(l))})`});
+  const myName=per(S.me)?.name,recent=t=>t&&now-t<14*DAY;
+  for(const c of S.cols){const live=c.cards.filter(id=>S.cards[id]&&!isArch(S.cards[id])).length;
+    if(c.limit&&live>c.limit)out.push({key:`wip:${c.id}:${iso(today())}`,kind:'wip',go:'board',at:today().getTime(),text:`"${c.name}" has ${live} notes, over its limit of ${c.limit}`});
+    for(const id of c.cards){const k=S.cards[id];if(!k)continue;const mine=k.people.includes(S.me)||(REMOTE&&k.by===S.me);
+      // team board only: who did it comes from the server
+      if(REMOTE&&k.people.includes(S.me)&&k.by&&k.by!==S.me&&recent(k.made))out.push({key:'tag:'+id,kind:'tag',id,at:k.made,text:`${pname(k.by)} put you in charge of ${q(k)}`});
+      if(mine)for(const m of k.comments)if(m.by!==S.me&&recent(m.at))out.push({key:'cm:'+m.id,kind:'cm',id,at:m.at,text:`${m.name} commented on ${q(k)}: "${m.text.length>60?m.text.slice(0,60)+'…':m.text}"`});
+      if(REMOTE&&mine&&c.done&&recent(k.doneAt)&&k.actBy&&k.actBy!==myName&&/^moved this to/.test(k.act||''))out.push({key:`done:${id}:${k.doneAt}`,kind:'done',id,at:k.doneAt,text:`${k.actBy} moved ${q(k)} to ${c.name}`})}}
+  // Monday: nudge the owner to send the weekly update
+  if(OWNER&&today().getDay()===1)out.push({key:'weekly:'+iso(today()),kind:'weekly',go:'copy',at:today().getTime(),text:"It's Monday: tap to copy the DC Weekly Update"});
   return out.sort((a,b)=>b.at-a.at)}
-const AI={soon:()=>ICON.clock,late:()=>'!',stale:()=>'Zz',leave:()=>'LV'};
+const AI={soon:()=>ICON.clock,late:()=>'!',stale:()=>'Zz',leave:()=>'LV',tag:()=>'@',cm:()=>ICON.bub,done:()=>'OK',wip:()=>'++',weekly:()=>ICON.clip};
 function renderAlerts(){const A=alerts(),pop='Notification' in window&&Notification.permission==='default';
   $('#alerts').innerHTML=`<div class="ahead"><h2 class="lh">Alerts</h2>${A.some(a=>!seen.has(a.key))?'<button class="btn ghosty sm" data-act="readall">Mark all read</button>':''}${pop?'<button class="btn ghosty sm" data-act="popups">Pop-up alerts</button>':''}</div>
-<ul class="alist">${A.map(a=>`<li><button class="alit${seen.has(a.key)?'':' new'}" data-act="alert" data-k="${esc(a.key)}"${a.id?` data-id="${esc(a.id)}"`:''}><span class="ai ${a.kind}">${AI[a.kind]()}</span><span>${esc(a.text)}<small>${ago(a.at)}</small></span></button></li>`).join('')||'<p class="nope">All quiet. Nothing needs you.</p>'}</ul>`}
+<ul class="alist">${A.map(a=>`<li><button class="alit${seen.has(a.key)?'':' new'}" data-act="alert" data-k="${esc(a.key)}" data-go="${esc(a.id||a.go)}"><span class="ai ${a.kind}">${AI[a.kind]()}</span><span>${esc(a.text)}<small>${ago(a.at)}</small></span></button></li>`).join('')||'<p class="nope">All quiet. Nothing needs you.</p>'}</ul>`}
 // bell count, and a system pop-up for new ones while PINPIN is open in the background
 let popped=null;
 function updBell(){const A=alerts(),un=A.filter(a=>!seen.has(a.key));$('#ann').textContent=un.length||'';$('#abtn').setAttribute('aria-label',`Alerts${un.length?', '+un.length+' new':''}`);
@@ -655,7 +667,8 @@ document.addEventListener('click',e=>{
   switch(a){
     case'view':U.view=b.dataset.v;render();break;
     case'farch':U.arch=!U.arch;render();break;
-    case'alert':seen.add(b.dataset.k);saveSeen();if(b.dataset.id)openCard(b.dataset.id);else{U.view='leave';}render();break;
+    case'alert':{seen.add(b.dataset.k);saveSeen();const g=b.dataset.go;if(g==='copy'){render();$('#cbtn').click();break}
+      if(g==='leave'||g==='board')U.view=g;else openCard(g);render();break}
     case'readall':alerts().forEach(a=>seen.add(a.key));saveSeen();render();break;
     case'popups':try{Notification.requestPermission().then(()=>render())}catch(err){}break;
     case'signin':sb.auth.signInWithOAuth({provider:'google',options:{redirectTo:location.origin+location.pathname,queryParams:{prompt:'select_account',...(CFG.emailDomain?{hd:CFG.emailDomain}:{})}}});break;
@@ -881,7 +894,7 @@ async function boot(){
 {const c=document.createElement('canvas');c.width=c.height=48;const x=c.getContext('2d');
   for(let i=0;i<2304;i++){const r=Math.random();if(r<.17){x.fillStyle=r<.1?'rgba(0,0,0,.14)':'rgba(255,255,255,.1)';x.fillRect(i%48,i/48|0,1,1)}}
   document.body.style.setProperty('--tex',`url(${c.toDataURL()})`)}
-$('#logopin').innerHTML=pinSvg('logo',26);$('#ficon').innerHTML=ICON.funnel;$('#cicon').innerHTML=ICON.clip;$('#setbtn').innerHTML=ICON.dots;$('#aicon').innerHTML=ICON.bell;
+$('#logopin').innerHTML=pinSvg('logo',26);$('#ficon').innerHTML=ICON.funnel;$('#cicon').innerHTML=ICON.clip;$('#setbtn').innerHTML=ICON.dots;$('#aicon').innerHTML=ICON.bell;$('#ccicon').innerHTML=ICON.cal;
 if(!REMOTE)S.cols.forEach(archiveDone);
 render();
 if(REMOTE)boot();

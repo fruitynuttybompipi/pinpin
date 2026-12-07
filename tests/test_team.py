@@ -72,7 +72,16 @@ with sync_playwright() as p:
 
     # member: no people editing, no list deleting, only their own leave
     db["pp_members"].append({"id": A, "name": "Sebas", "email": "sebas@dcstudio.my", "color": "#ff6b6b", "is_owner": False, "created_at": "2026-02-01T00:00:00Z"})
+    import datetime as dt
+    now = dt.datetime.now(dt.timezone.utc).isoformat()
+    base = {"pos": 0, "descr": "", "due": None, "progress": 0, "color": "#ffe066", "labels": [], "created_by": O, "created_at": now, "archived": False}
+    db["pp_cards"] = [{**base, "id": "00000000-0000-4000-8000-0000000000c1", "list_id": L[0], "title": "Shoot reels", "people": [A], "done_at": None, "act": "added this", "act_by": "CC", "act_at": now},
+                      {**base, "id": "00000000-0000-4000-8000-0000000000c2", "list_id": L[2], "title": "Post banner", "people": [A], "done_at": now, "act": "moved this to Done", "act_by": "CC", "act_at": now}]
     pg = page(b, {"id": A, "email": "sebas@dcstudio.my", "owner": False, "name": "Sebas"})
+    pg.locator("#abtn").click(); al = pg.locator(".alist").inner_text()
+    assert 'CC put you in charge of "Shoot reels"' in al and 'CC moved "Post banner" to Done' in al, al
+    assert "Weekly Update" not in al, "Monday nudge is owner-only"
+    pg.locator("[data-act=view][data-v=board]").click()
     pg.locator("#setbtn").click()
     assert pg.locator("#set input[data-pn]").count() == 0 and pg.locator("#set .sadd[data-kind=per]").count() == 0, "member can't edit people"
     pg.locator("#set [data-act=close]").first.click()

@@ -6,14 +6,14 @@ url = pathlib.Path(sys.argv[1]).resolve().as_uri()
 now = time.time() * 1000; DAY = 864e5
 iso = lambda n: (dt.date.today() + dt.timedelta(days=n)).isoformat()
 card = lambda i, t, **o: {"id": i, "title": t, "desc": "", "due": "", "progress": 0, "color": "#ffe066", "labels": [], "people": [], "comments": [], "made": now - 20 * DAY, "upd": now, **o}
-cards = {"a": card("a", "Soon note", due=iso(2)), "b": card("b", "Late note", due=iso(-4)),
+cards = {"a": card("a", "Soon note", due=iso(2), people=["p"], comments=[{"id": "m1", "by": "s", "name": "Sebas", "text": "Draft is in the folder", "at": now - 3600e3}]), "b": card("b", "Late note", due=iso(-4)),
          "c": card("c", "Idle note", upd=now - 10 * DAY), "d": card("d", "Fresh review", upd=now - 2 * DAY),
          "e": card("e", "Done late", due=iso(-9))}
 board = {"v": 1, "sample": False, "sound": False, "me": "p", "labels": [],
          "people": [{"id": "p", "name": "Me", "color": "#4dabf7"}, {"id": "s", "name": "Sebas", "color": "#ff6b6b"}],
          "leave": [{"id": "L1", "person": "s", "type": "AL", "half": "", "from": iso(5), "to": iso(5), "reason": "", "made": now - DAY, "by": "s"},
                    {"id": "L2", "person": "p", "type": "MC", "half": "", "from": iso(6), "to": iso(6), "reason": "", "made": now - DAY, "by": "p"}],
-         "cards": cards, "cols": [{"id": "t", "name": "To do", "cards": ["a", "b"], "done": False, "limit": 0},
+         "cards": cards, "cols": [{"id": "t", "name": "To do", "cards": ["a", "b"], "done": False, "limit": 1},
                                   {"id": "g", "name": "Doing", "cards": ["c"], "done": False, "limit": 0},
                                   {"id": "r", "name": "Review", "cards": ["d"], "done": False, "limit": 0},
                                   {"id": "x", "name": "Done", "cards": ["e"], "done": True, "limit": 0}]}
@@ -23,15 +23,18 @@ with sync_playwright() as p:
     pg.on("pageerror", lambda e: errors.append(str(e)))
     pg.add_init_script("window.PP_LOCAL=true;localStorage.setItem('pinpin.v1'," + json.dumps(json.dumps(board)) + ")")
     pg.goto(url); pg.wait_for_timeout(500)
-    assert pg.locator("#ann").inner_text() == "4", pg.locator("#ann").inner_text()
+    monday = dt.date.today().weekday() == 0
+    expect = 6 + (1 if monday else 0)   # 4 + comment + list over limit (+ Monday nudge)
+    assert pg.locator("#ann").inner_text() == str(expect), pg.locator("#ann").inner_text()
     pg.locator("#abtn").click(); pg.wait_for_timeout(200)
     txt = pg.locator(".alist").inner_text(); print(txt)
-    for want in ['"Soon note" is due in 2 days', '"Late note" is 4 days overdue', '"Idle note" in Doing has had no update for 10 days', "Sebas applied for AL"]:
+    for want in ['"Soon note" is due in 2 days', '"Late note" is 4 days overdue', '"Idle note" in Doing has had no update for 10 days', "Sebas applied for AL", 'Sebas commented on "Soon note"', '"To do" has 2 notes, over its limit of 1']:
         assert want in txt, want
     assert "Fresh review" not in txt and "Done late" not in txt and "Me applied" not in txt
-    pg.locator(".alit", has_text="Soon note").click(); pg.wait_for_timeout(200)
-    assert pg.locator("#dlg[open]").count() == 1 and pg.locator("#ann").inner_text() == "3", "open + read"
+    pg.locator(".alit", has_text="is due in 2 days").click(); pg.wait_for_timeout(200)
+    assert pg.locator("#dlg[open]").count() == 1 and pg.locator("#ann").inner_text() == str(expect - 1), "open + read"
     pg.keyboard.press("Escape"); pg.wait_for_timeout(200)
+    assert pg.locator("#ccl").get_attribute("href") == "https://fruitynuttybompipi.github.io/content-calendar/"
     pg.locator("[data-act=readall]").click()
     assert pg.locator("#ann").inner_text() == "" and pg.locator(".alit.new").count() == 0, "all read"
     pg.screenshot(path="shot_alerts.png")
