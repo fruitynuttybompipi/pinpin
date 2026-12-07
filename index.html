@@ -497,6 +497,8 @@ const workday=d=>d.getDay()%6&&!HOL[iso(d)];
 const wdays=(a,b)=>{let n=0;for(const d=pd(a),e=pd(b);d<=e;d.setDate(d.getDate()+1))if(workday(d))n++;return n};
 const ldays=l=>l.half?(wdays(l.from,l.from)?.5:0):wdays(l.from,l.to);
 const dtxt=n=>`${n} day${n>1?'s':''}`;
+// why a date range has no working days: name the holiday if there is one
+const noDays=(a,b)=>{for(const d=pd(a),e=pd(b);d<=e;d.setDate(d.getDate()+1))if(HOL[iso(d)])return`${day(iso(d))} is a public holiday (${HOL[iso(d)]}): no leave needed`;return'Those days are a weekend: no leave needed'};
 const pname=id=>per(id)?.name||'Removed person';
 const lrange=l=>day(l.from)+(l.half?` · ${l.half} half day`:l.to!==l.from?' – '+day(l.to):'');
 const taken=(pid,y)=>S.leave.filter(l=>l.person===pid&&l.from.startsWith(y)).reduce((o,l)=>(o[l.type]+=ldays(l),o),{AL:0,MC:0});
@@ -529,7 +531,7 @@ ${past.length?`<details><summary>Past leave (${past.length})</summary><ul class=
   updLeaveDays()}
 function updLeaveDays(){const F=U.lf,e=$('#ldays');if(!e)return;const y=String(today().getFullYear()),tk=taken(F.person,y),n=F.from&&F.to&&F.to>=F.from?ldays(F):null;
   e.classList.toggle('bad',n===0);
-  e.innerHTML=(n===null?'Pick the dates':n===0?'No working days: weekend or public holiday':`= ${n} working day${n>1?'s':''}`)+`<br><small>${esc(pname(F.person))} so far in ${y}: ${tk.AL} AL · ${tk.MC} MC</small>`}
+  e.innerHTML=(n===null?'Pick the dates':n===0?noDays(F.from,F.half?F.from:F.to):`= ${n} working day${n>1?'s':''}`)+`<br><small>${esc(pname(F.person))} so far in ${y}: ${tk.AL} AL · ${tk.MC} MC</small>`}
 const renderView=()=>U.view==='board'?renderBoard():U.view==='cal'?renderCal():renderLeave();
 let tView;const laterView=()=>{clearTimeout(tView);tView=setTimeout(renderView,150)};
 function renderFilters(){
@@ -684,7 +686,7 @@ document.addEventListener('submit',e=>{
   e.preventDefault();const f=e.target;
   if(f.id==='lform'){const F=U.lf,bad=m=>{toast(m);sfx('del')};
     if(!per(F.person))return bad('Pick who is taking leave.');if(!F.from||!F.to)return bad('Pick the From and To dates.');
-    if(F.to<F.from)return bad('To date is before From date.');const n=ldays(F);if(!n)return bad('No working days in those dates (weekend or public holiday).');
+    if(F.to<F.from)return bad('To date is before From date.');const n=ldays(F);if(!n)return bad(noDays(F.from,F.half?F.from:F.to)+'.');
     S.leave.push({id:uid(),person:F.person,type:F.type,half:F.half,from:F.from,to:F.half?F.from:F.to,reason:F.reason.trim(),made:Date.now()});
     toast(`Leave added: ${pname(F.person)}, ${F.type}, ${dtxt(n)}.`);U.lf={...F,from:'',to:'',reason:''};sfx('add');save();render();return}
   const v=(f.querySelector('textarea,input')?.value||'').trim();if(!v)return;
