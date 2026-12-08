@@ -2,7 +2,7 @@
 -- and a minimal content calendar (posts, brands, my_email, is_owner) matching its schema.sql.
 create schema net;
 create table net.sent (url text, params jsonb);
-create function net.http_get(url text, params jsonb default '{}') returns bigint language sql as $$ insert into net.sent values (url, params); select 1::bigint $$;
+create function net.http_post(url text, body jsonb default '{}') returns bigint language sql as $$ insert into net.sent values (url, body); select 1::bigint $$;
 create schema cron;
 create table cron.job (jobname text primary key, schedule text, command text);
 create function cron.schedule(n text, s text, c text) returns bigint language sql as $$

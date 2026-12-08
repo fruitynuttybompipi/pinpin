@@ -8,10 +8,10 @@ insert into brands (name) values ('DINYAN');
 \echo no key yet: nothing sent (expect 0)
 select private.wa('hello');
 select count(*) from net.sent;
-update private.notify_config set phone = '+60123456789', apikey = '999' where id = 1;
+update private.notify_config set bot_token = '42:TOKEN', chat_id = '777' where id = 1;
 select private.wa('hello');
-\echo with key: one send to CallMeBot (expect 1, callmebot, +60123456789, hello)
-select count(*), min(url) like '%callmebot%', min(params ->> 'phone'), min(params ->> 'text') from net.sent;
+\echo with token: one send to Telegram (expect 1, https://api.telegram.org/bot42:TOKEN/sendMessage, 777, hello)
+select count(*), min(url), min(params ->> 'chat_id'), min(params ->> 'text') from net.sent;
 delete from net.sent;
 
 set role authenticated;

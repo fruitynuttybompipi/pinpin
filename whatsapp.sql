@@ -1,10 +1,12 @@
--- WhatsApp alerts to the owner (CallMeBot) for PINPIN and the Content Calendar
+-- Telegram alerts to the owner for PINPIN and the Content Calendar (file kept as whatsapp.sql; CallMeBot's WhatsApp bot was full)
 -- Both apps share one Supabase project, so this one file covers both.
 -- Run AFTER schema.sql (and the calendar's schema.sql): Supabase > SQL Editor > New query > paste > Run.
--- Safe to run again: it keeps your phone number and key.
+-- Safe to run again: it keeps your bot token and chat id.
 --
--- Then set your number and key ONCE in the SQL Editor (never put them in this file: the repo is public):
---   update private.notify_config set phone = '+60123456789', apikey = '1234567' where id = 1;
+-- Make a bot: in Telegram, message @BotFather, send /newbot, copy the token. Then send your new bot any message.
+-- Your chat id: open https://api.telegram.org/bot<TOKEN>/getUpdates and copy "chat":{"id": ...}.
+-- Then set them ONCE in the SQL Editor (never put them in this file: the repo is public):
+--   update private.notify_config set bot_token = '123456:ABC...', chat_id = '123456789' where id = 1;
 -- Test:   select private.wa('PINPIN test 👋');
 -- Pause:  update private.notify_config set enabled = false where id = 1;
 --
@@ -21,25 +23,26 @@ create schema if not exists private;
 -- ---------- Your number and key (not exposed to the websites) ----------
 create table if not exists private.notify_config (
   id int primary key default 1 check (id = 1),
-  phone text not null default '',
-  apikey text not null default '',
+  bot_token text not null default '',
+  chat_id text not null default '',
   enabled boolean not null default true
 );
 alter table private.notify_config enable row level security;
 insert into private.notify_config (id) values (1) on conflict (id) do nothing;
 
--- ---------- Send one WhatsApp message ----------
+-- ---------- Send one Telegram message ----------
 -- pg_net queues the request and sends it after the save commits, so a slow or failed send never blocks the app.
 create or replace function private.wa(msg text) returns void
 language plpgsql security definer set search_path = public as $$
 declare c private.notify_config;
 begin
   select * into c from private.notify_config where id = 1;
-  if c.id is null or not c.enabled or c.phone = '' or c.apikey = '' then return; end if;
-  perform net.http_get('https://api.callmebot.com/whatsapp.php',
-    jsonb_build_object('phone', c.phone, 'apikey', c.apikey, 'text', left(msg, 1500)));
+  if c.id is null or not c.enabled or c.bot_token = '' or c.chat_id = '' then return; end if;
+  -- plain text (no parse_mode): captions with stray * or _ would make Telegram reject Markdown
+  perform net.http_post('https://api.telegram.org/bot' || c.bot_token || '/sendMessage',
+    jsonb_build_object('chat_id', c.chat_id, 'text', left(msg, 4000), 'link_preview_options', jsonb_build_object('is_disabled', true)));
 exception when others then
-  raise warning 'WhatsApp alert not sent: %', sqlerrm;   -- never stop the save
+  raise warning 'Telegram alert not sent: %', sqlerrm;   -- never stop the save
 end $$;
 revoke execute on function private.wa(text) from public, anon, authenticated;
 
@@ -48,7 +51,7 @@ create or replace function private.wa_post() returns trigger
 language plpgsql security definer set search_path = public as $$
 begin
   if new.status = 'pending' and (tg_op = 'INSERT' or old.status is distinct from 'pending') and not public.is_owner() then
-    perform private.wa(format(E'📝 *Post for approval*\n%s · %s\n%s\nby %s\nhttps://fruitynuttybompipi.github.io/content-calendar/',
+    perform private.wa(format(E'📝 Post for approval\n%s · %s\n%s\nby %s\nhttps://fruitynuttybompipi.github.io/content-calendar/',
       coalesce((select name from public.brands where id = new.brand_id), 'Post'),
       to_char(new.post_date, 'Dy DD Mon'),
       left(new.caption, 120),
@@ -66,7 +69,7 @@ language plpgsql security definer set search_path = public as $$
 begin
   if (tg_op = 'INSERT' or new.list_id is distinct from old.list_id) and not public.pp_is_owner()
      and exists (select 1 from public.pp_lists where id = new.list_id and lower(trim(name)) = 'review') then
-    perform private.wa(format(E'👀 *Ready for review*\n%s\nby %s\nhttps://fruitynuttybompipi.github.io/pinpin/',
+    perform private.wa(format(E'👀 Ready for review\n%s\nby %s\nhttps://fruitynuttybompipi.github.io/pinpin/',
       coalesce(nullif(new.title, ''), '(untitled)'), new.act_by));
   end if;
   return null;
@@ -80,7 +83,7 @@ create or replace function private.wa_comment() returns trigger
 language plpgsql security definer set search_path = public as $$
 begin
   if not public.pp_is_owner() then
-    perform private.wa(format(E'💬 *%s* on "%s"\n%s',
+    perform private.wa(format(E'💬 %s on "%s"\n%s',
       new.author_name, (select title from public.pp_cards where id = new.card_id), left(new.body, 300)));
   end if;
   return null;
@@ -94,7 +97,7 @@ create or replace function private.wa_leave() returns trigger
 language plpgsql security definer set search_path = public as $$
 begin
   if not public.pp_is_owner() then
-    perform private.wa(format(E'🌴 *Leave applied*\n%s · %s%s\n%s%s',
+    perform private.wa(format(E'🌴 Leave applied\n%s · %s%s\n%s%s',
       (select name from public.pp_members where id = new.member), new.type,
       case when new.half <> '' then ' (' || new.half || ')' else '' end,
       case when new.date_to = new.date_from then to_char(new.date_from, 'Dy DD Mon')
@@ -128,7 +131,7 @@ begin
     then (select count(*) from public.posts where status = 'pending') else 0 end;
   if away is null and due is null and late = 0 and pending = 0 then return; end if;
   perform private.wa(concat_ws(E'\n\n',
-    '☀️ *Good morning* · ' || to_char(today, 'Dy DD Mon'),
+    '☀️ Good morning · ' || to_char(today, 'Dy DD Mon'),
     case when away is not null then '🌴 On leave ' || case when nxt = today + 1 then 'tomorrow' else to_char(nxt, 'Dy DD Mon') end || E':\n' || away end,
     case when due is not null then E'📌 Due today:\n' || due end,
     case when late > 0 then '⏰ Overdue notes: ' || late end,

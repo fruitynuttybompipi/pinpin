@@ -38,13 +38,15 @@ PINPIN saves to the same Supabase project as the content calendar, in its own `p
 4. **Team:** open the site, sign in, then Settings (⋯) > People: add each person with their company email. Only people listed can sign in.
 5. **Old board (optional):** on the old single-device board, Settings > Copy backup. On the team board, Settings > paste it > **Add backup to team board**.
 
-### WhatsApp alerts (owner only, optional)
-`whatsapp.sql` sends the owner WhatsApp messages through the free CallMeBot API, for PINPIN and the content calendar (same Supabase project):
+### Telegram alerts (owner only, optional)
+`whatsapp.sql` sends the owner Telegram messages through their own bot, for PINPIN and the content calendar (same Supabase project):
 a post submitted for approval, a note moved into Review, a new comment, leave applied (only when a teammate does it), plus a weekday 8:30am summary.
-1. On your phone, add CallMeBot to WhatsApp and send it `I allow callmebot to send me messages` (see callmebot.com, "Free API WhatsApp"). It replies with your API key.
-2. Supabase > SQL Editor: paste all of `whatsapp.sql` and **Run**.
-3. In the SQL Editor (not in the file: this repo is public), run
-   `update private.notify_config set phone = '+60…', apikey = '…' where id = 1;` then `select private.wa('test');`
+(It was built for CallMeBot WhatsApp first; CallMeBot was full, so it sends to Telegram.)
+1. In Telegram, message @BotFather, send `/newbot`, copy the token. Send your new bot any message.
+2. Open `https://api.telegram.org/bot<TOKEN>/getUpdates` and copy your chat id (`"chat":{"id": ...}`).
+3. Supabase > SQL Editor: paste all of `whatsapp.sql` and **Run**.
+4. In the SQL Editor (not in the file: this repo is public), run
+   `update private.notify_config set bot_token = '…', chat_id = '…' where id = 1;` then `select private.wa('test');`
 
 `config.js` holds the Supabase project URL and publishable key (safe in a public site). Empty it to run the board on one device with no sign-in.
 
@@ -60,4 +62,4 @@ python3 tests/test_alerts.py index.html    # Alerts tab
 python3 tests/test_pets.py index.html      # board pets
 ```
 Database rules (Postgres 16): load `tests/db/stub.sql`, then `schema.sql`, then run `tests/db/rls_test.sql` and `tests/db/arch_test.sql` with psql.
-WhatsApp alerts: load `tests/db/stub.sql`, `tests/db/whatsapp_stub.sql`, `schema.sql`, then `whatsapp.sql` without its `create extension` lines, then run `tests/db/whatsapp_test.sql`.
+Telegram alerts: load `tests/db/stub.sql`, `tests/db/whatsapp_stub.sql`, `schema.sql`, then `whatsapp.sql` without its `create extension` lines, then run `tests/db/whatsapp_test.sql`.
