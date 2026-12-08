@@ -2,7 +2,7 @@
 
 A pixel-art corkboard kanban board for the DC team. Tasks are sticky notes held up with pixel push pins.
 
-- Lists (Ideas, To do, Doing, Review, Done by default) you drag notes between (on a phone: hold a note, then drag), with due dates, labels, person in charge, progress and comments
+- Lists (Ideas, To do, Doing, Review, Done by default) you drag notes between (on a phone: hold a note, then drag), with due dates, labels (with an optional emoji), person in charge, progress and formatted notes (lists, checklists, bold, italic, links)
 - Late, due-soon (3 days) and Urgent notes get rings, badges and a little shake
 - Calendar view with leave and Selangor public holidays
 - On leave tab: AL / MC, half days, working-day counts, reminders the working day before
@@ -10,7 +10,7 @@ A pixel-art corkboard kanban board for the DC team. Tasks are sticky notes held 
 - Pixel avatars: everyone picks one on their first visit (body, skin, hair, hair colour, face, shirt) and can change it in Settings. They also show on the Content Calendar, which loads `avatar.js` from this site.
 - Labels are made in Settings; notes pick from them
 - Deleting a list or clearing the board asks for the owner PIN (only its SHA-256 is in the code; it stops slips, not a determined person)
-- Alerts (bell): leave applications and teammates on leave (3 days before, the day before, on the day), notes due within 3 days and on the day, overdue every 3 days, Doing/Review notes idle 7+ days, being put in charge, comments on your notes, your notes moved to Done, lists over their limit, and a Monday reminder to send the DC Weekly Update
+- Alerts (bell): leave applications and teammates on leave (3 days before, the day before, on the day), notes due within 3 days and on the day, overdue every 3 days, Doing/Review notes idle 7+ days, being put in charge, your notes moved to Done, lists over their limit, and a Monday reminder to send the DC Weekly Update
 - Content Calendar button (bottom right) links to the team content calendar
 - Board pets: Oreo the naughty cat and Kaya the lazy corgi wander along the bottom now and then; tap to pet them (Settings to turn off)
 - Done keeps at most 20 notes: the 10 oldest are archived when it passes 20, and notes done 3+ weeks ago are archived. See them with **Filter > Archived**.
@@ -21,7 +21,7 @@ PINPIN saves to the same Supabase project as the content calendar, in its own `p
 
 **Who sees what** (enforced by the database, not just the screen):
 - **Owner:** everything.
-- **Team members:** only notes they created or are tagged on as person in charge. A note tagged to two or three people is shared by those people. Comments follow their note.
+- **Team members:** only notes they created or are tagged on as person in charge. A note tagged to two or three people is shared by those people.
 - **Everyone:** lists, labels, people, leave and holidays. Leave day totals: owner sees all, members see their own.
 - Members can add notes, edit notes they can see, tag people, delete notes they created, and add labels.
   Only the owner manages people, edits or deletes labels, and adds, edits or deletes lists (default lists: Ideas, To do, Doing, Review, Done). A member can't take themselves off a note someone else made.

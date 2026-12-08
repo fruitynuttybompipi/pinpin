@@ -58,18 +58,39 @@ with sync_playwright() as p:
     assert pg.locator("#dlg[open]").count() == 1, "editor open"
     assert pg.locator("#dlg .newlab").count() == 0, "labels are made in settings only"
     pg.locator("#dlg [data-act=settings]").click()
+    pg.locator('#set .sadd[data-kind=lab] .lic').select_option("⭐")
     pg.locator('#set .sadd[data-kind=lab] input').fill("Brand A"); pg.locator('#set .sadd[data-kind=lab] button').click()
     pg.locator("#set [data-act=close]").first.click(); pg.wait_for_timeout(200)
     pg.locator("#dlg .chip", has_text="Brand A").click()
-    pg.locator("#dlg .cform input").fill("Looks good")
-    pg.locator("#dlg .cform input").press("Enter")
+    assert pg.locator("#dlg .cform").count() == 0, "no comments section"
+    # notes: toolbar makes a checklist, bold and a link; shown formatted, boxes tick in place
+    pg.locator("#eds").fill("Shot list")
+    pg.locator("#eds").evaluate("e=>e.setSelectionRange(e.value.length,e.value.length)")
+    pg.locator("#eds").press("Enter"); pg.locator("#eds").type("Hero shot")
+    pg.locator("#dlg [data-act=mdfmt][data-k=ck]").click()
+    pg.locator("#eds").press("End"); pg.locator("#eds").press("Enter"); pg.locator("#eds").type("- [ ] Flat lay")
+    pg.locator("#eds").press("Enter"); pg.locator("#eds").type("big ")
+    pg.locator("#dlg [data-act=mdfmt][data-k=b]").click()
+    pg.locator("#eds").press("End"); pg.locator("#eds").type(" see https://example.com/brief_v2 <b>x</b>")
+    assert pg.locator("#eds").input_value() == "Shot list\n- [ ] Hero shot\n- [ ] Flat lay\nbig **bold** see https://example.com/brief_v2 <b>x</b>", pg.locator("#eds").input_value()
     pg.locator("#edue").fill(__import__("datetime").date.today().isoformat())
     assert pg.locator("#prv").inner_text() == "100%", "done list sets 100%"
     pg.locator("#epr").evaluate("e=>{e.value=35;e.dispatchEvent(new Event('input',{bubbles:true}))}")
     assert pg.locator("#prv").inner_text() == "35%", "progress slider"
     pg.screenshot(path="shot_editor.png")
     pg.locator("#dlg [data-act=close]").last.click()
+    pg.wait_for_timeout(300)
+    pg.locator(".note", has_text="Test note").click()
+    md = pg.locator("#dlg .md")
+    assert md.locator("input[type=checkbox]").count() == 2 and md.locator("b", has_text="bold").count() == 1, md.inner_html()
+    assert md.locator("a[href='https://example.com/brief_v2'][target=_blank]").count() == 1 and "&lt;b&gt;x" in md.inner_html(), md.inner_html()
+    md.locator("input[type=checkbox]").first.check(); pg.wait_for_timeout(100)
+    pg.wait_for_timeout(400)
+    assert any("- [x] Hero shot" in c["desc"] for c in pg.evaluate("Object.values(JSON.parse(localStorage.getItem('pinpin.v1')).cards)")), "tick saved"
+    pg.locator("#dlg [data-act=close]").last.click()
     n = pg.locator(".note", has_text="Test note")
+    pg.wait_for_timeout(300)
+    assert "1/2" in n.locator(".meta").inner_text() and "⭐ Brand A" in n.locator(".meta").inner_text(), n.locator(".meta").inner_text()
     pg.wait_for_timeout(300)  # dialog close event re-renders async
     assert n.locator(".lab", has_text="Brand A").count() == 1, "label shown"
     assert n.locator(".due").count() == 1, "due shown"

@@ -47,6 +47,7 @@ create table if not exists public.pp_labels (
   name text not null check (length(trim(name)) > 0),
   color text not null default '#adb5bd'
 );
+alter table public.pp_labels add column if not exists icon text not null default '' check (length(icon) <= 16);
 
 create table if not exists public.pp_cards (
   id uuid primary key default gen_random_uuid(),

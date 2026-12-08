@@ -139,6 +139,10 @@ input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color])
 .meta{display:flex;flex-wrap:wrap;align-items:center;gap:6px;font-size:14px}
 .lab,.due{padding:1px 7px;border:2px solid var(--line);white-space:nowrap}
 .lab{background:var(--c)}.due{background:rgba(255,255,255,.6)}
+.mdh{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}.mdbar{display:flex;gap:6px;flex-wrap:wrap}.mdbar .btn{min-width:40px}
+.md{padding:10px 12px;background:rgba(255,255,255,.55);border:2px dashed rgba(0,0,0,.25);overflow-wrap:anywhere}.md p{margin:0 0 6px}.md ul,.md ol{margin:0 0 6px;padding-left:22px}
+.md ul.ck{list-style:none;padding-left:0}.md ul.ck label{display:flex;gap:8px;align-items:flex-start;cursor:pointer}.md ul.ck input{width:18px;height:18px;margin-top:2px;flex:none;accent-color:#2f9e44}
+.md ul.ck input:checked+span{text-decoration:line-through;opacity:.6}.md a{color:#1c4fd8;text-decoration:underline}.ic.ckdone{color:#2f9e44}
 .due.over{background:var(--red);color:#fff}.due.today{background:#ff922b}.due.soon{background:#ffe066}.due.ok{background:#69db7c}
 .progrow{display:flex;align-items:center;gap:8px;margin:0 0 8px;font:10px "Press Start 2P",monospace}
 .prog{position:relative;flex:1;height:12px;border:2px solid var(--line);background:rgba(255,255,255,.6)}
@@ -159,6 +163,7 @@ input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color])
 .avas{display:flex;margin-left:auto}.avas .ava+.ava{margin-left:-6px}
 .ava{display:inline-grid;place-items:center;width:26px;height:26px;flex:none;font:11px "Press Start 2P",monospace;color:var(--ink);background:var(--c);border:2px solid var(--line)}
 .ava.pix{overflow:hidden}.ava.pix svg{width:100%;height:100%;display:block}
+.lic{width:auto;min-width:64px;font-size:18px}.sadd .lic{flex:none}
 .pind{max-width:420px}.pind input{width:100%;font:22px/1.2 "Press Start 2P",monospace;letter-spacing:4px;text-align:center}.warnmsg{color:#c1121f}.pind .warnmsg{min-height:1.4em}
 .avd{max-width:720px}.avrow{display:flex;gap:24px;flex-wrap:wrap;align-items:flex-start}.avbig{flex:none;width:160px;height:160px;background:var(--c);border:4px solid var(--line);box-shadow:6px 6px 0 rgba(0,0,0,.25)}.avbig svg{width:100%;height:100%;display:block}
 .avopts{flex:1;min-width:260px}.avopts .chips{display:flex;flex-wrap:wrap;gap:6px}.avpick{padding:2px;background:#fff8e6;border:3px solid var(--line);line-height:0;cursor:pointer}.avpick.on{outline:4px solid #ff4d4d;outline-offset:1px}.avpick svg{width:44px;height:44px}
@@ -284,10 +289,7 @@ dialog::backdrop{background:rgba(20,10,4,.6)}
 .miss{margin:16px 0 0;padding:8px 12px;color:#fff;background:var(--red);border:3px solid var(--line)}
 .need{outline:3px dashed var(--red);outline-offset:3px;animation:needb 1.2s steps(2) infinite}
 @keyframes needb{50%{outline-color:transparent}}
-.cms{display:grid;gap:2px}
-.cm{padding:8px 0;border-top:2px dashed rgba(0,0,0,.2)}.cm p{margin:2px 0 0;white-space:pre-wrap;overflow-wrap:anywhere}
 .cm small,.hint{color:#6b5a4a;font-size:15px}
-.cform{display:flex;gap:8px;margin-top:8px}.cform input{flex:1}
 .foot{display:flex;flex-wrap:wrap;justify-content:space-between;gap:10px;margin-top:22px}
 .srow{display:flex;align-items:center;gap:8px;margin-bottom:6px}.srow input:not([type]){flex:1}
 .me{display:flex;align-items:center;gap:4px;font-size:15px;white-space:nowrap}.me input{min-height:auto;width:18px;height:18px}
@@ -336,6 +338,7 @@ dialog::backdrop{background:rgba(20,10,4,.6)}
 <script>
 {
 const $=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>[...r.querySelectorAll(s)];
+const LICONS=['','🔥','⭐','💡','📌','📣','🎨','📸','🎬','✍️','💰','📅','⚠️','✅','❤️','🛒','📦','🎉'];
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const uid=()=>crypto.randomUUID?.()||'10000000-1000-4000-8000-100000000000'.replace(/[018]/g,c=>(c^Math.random()*16>>c/4).toString(16));
 // team mode when config.js has a Supabase project; otherwise the board lives in this browser
@@ -396,6 +399,7 @@ const valid=s=>!!(s&&Array.isArray(s.cols)&&s.cols.every(c=>c&&c.id&&Array.isArr
 function normalize(s){
   for(const k of Object.values(s.cards)){k.title=String(k.title??'Untitled');k.desc=String(k.desc??'');k.due=/^\d{4}-\d\d-\d\d$/.test(k.due)?k.due:'';k.color=NOTE.includes(k.color)?k.color:NOTE[0];k.progress=Math.min(100,Math.max(0,Math.round(+k.progress||0)));
     for(const f of ['labels','people','comments'])if(!Array.isArray(k[f]))k[f]=[]}
+  for(const l of s.labels)l.icon=LICONS.includes(l.icon)?l.icon:'';
   const seen=new Set();
   for(const c of s.cols){c.name=String(c.name??'List');c.limit=Math.max(0,+c.limit||0);c.done=!!c.done;c.cards=c.cards.filter(id=>s.cards[id]&&!seen.has(id)&&seen.add(id))}
   if(!s.people.length)s.people.push({id:uid(),name:'Me',color:PAL[4]});
@@ -457,12 +461,12 @@ const board=$('#board');
 function noteHTML(k,col){
   const st=dueState(k,col.done),r=((hash(k.id)%7)-3)*.6,h=hot(k,col);
   const als=(h.includes('late')?'<span class="al late" title="Overdue">!</span>':'')+(h.includes('soon')?`<span class="al soon" title="Due soon">${ICON.clock}</span>`:'')+(h.includes('urgent')?`<span class="al urg" title="Urgent">${ICON.fire}</span>`:'');
-  const labs=k.labels.map(lab).filter(Boolean).map(l=>`<span class="lab" style="--c:${esc(l.color)}">${esc(l.name)}</span>`).join('');
+  const labs=k.labels.map(lab).filter(Boolean).map(l=>`<span class="lab" style="--c:${esc(l.color)}">${labTxt(l)}</span>`).join('');
   const ar=isArch(k);
   return `<article class="note${col.done?' isdone':''}${ar?' arch':''}${match(k)?'':' hide'}${h.map(x=>' '+x).join('')}" tabindex="0" data-id="${esc(k.id)}" style="--nc:${esc(k.color)};--r:${r}deg" aria-label="${esc(k.title)}">
 <span class="pin">${pinSvg(k.id)}</span>${als?`<span class="als">${als}</span>`:''}<h3>${esc(k.title)}</h3>
 ${k.progress?`<div class="progrow" title="Progress"><span class="prog"><i style="width:${k.progress}%;--pc:${pcolor(k.progress)}"></i></span>${k.progress}%</div>`:''}
-<div class="meta">${labs}${k.due?`<span class="due ${st}">${dueText(k,st)}</span>`:''}${k.desc?`<span class="ic" title="Has notes">${ICON.lines}</span>`:''}${k.comments.length?`<span class="ic" title="Comments">${ICON.bub}${k.comments.length}</span>`:''}${ar?'<span class="atag">Archived</span>':''}<span class="avas">${k.people.map(per).filter(Boolean).map(avaHTML).join('')}</span></div>${REMOTE&&k.act?`<p class="act">${esc(k.actBy)} ${esc(k.act)} · ${ago(k.actAt)}</p>`:''}</article>`}
+<div class="meta">${labs}${k.due?`<span class="due ${st}">${dueText(k,st)}</span>`:''}${k.desc?`<span class="ic" title="Has notes">${ICON.lines}</span>`:''}${ckCount(k.desc)}${ar?'<span class="atag">Archived</span>':''}<span class="avas">${k.people.map(per).filter(Boolean).map(avaHTML).join('')}</span></div>${REMOTE&&k.act?`<p class="act">${esc(k.actBy)} ${esc(k.act)} · ${ago(k.actAt)}</p>`:''}</article>`}
 const menuHTML=c=>`<div class="cmenu" role="menu">
 <button data-act="rename">Rename list</button>
 <button data-act="toggledone">${c.done?'Unmark as done list':'Make this the done list'}</button>
@@ -607,7 +611,6 @@ function alerts(){
     for(const id of c.cards){const k=S.cards[id];if(!k)continue;const mine=k.people.includes(S.me)||(REMOTE&&k.by===S.me);
       // team board only: who did it comes from the server
       if(REMOTE&&k.people.includes(S.me)&&k.by&&k.by!==S.me&&recent(k.made))out.push({key:'tag:'+id,kind:'tag',id,at:k.made,text:`${pname(k.by)} put you in charge of ${q(k)}`});
-      if(mine)for(const m of k.comments)if(m.by!==S.me&&recent(m.at))out.push({key:'cm:'+m.id,kind:'cm',id,at:m.at,text:`${m.name} commented on ${q(k)}: "${m.text.length>60?m.text.slice(0,60)+'…':m.text}"`});
       if(REMOTE&&mine&&c.done&&recent(k.doneAt)&&k.actBy&&k.actBy!==myName&&/^moved this to/.test(k.act||''))out.push({key:`done:${id}:${k.doneAt}`,kind:'done',id,at:k.doneAt,text:`${k.actBy} moved ${q(k)} to ${c.name}`})}}
   // Monday: nudge the owner to send the weekly update
   if(OWNER&&today().getDay()===1)out.push({key:'weekly:'+iso(today()),kind:'weekly',go:'copy',at:today().getTime(),text:"It's Monday: tap to copy the DC Weekly Update"});
@@ -679,7 +682,7 @@ const renderView=()=>U.view==='board'?renderBoard():U.view==='cal'?renderCal():r
 let tView;const laterView=()=>{clearTimeout(tView);tView=setTimeout(renderView,150)};
 function renderFilters(){
   $('#farch').classList.toggle('on',U.arch);$('#farch').setAttribute('aria-pressed',U.arch);
-  $('#fl').innerHTML=S.labels.map(l=>`<button class="chip${U.fl.has(l.id)?' on':''}" style="--c:${esc(l.color)}" data-act="fl" data-id="${esc(l.id)}" aria-pressed="${U.fl.has(l.id)}">${esc(l.name)}</button>`).join('');
+  $('#fl').innerHTML=S.labels.map(l=>`<button class="chip${U.fl.has(l.id)?' on':''}" style="--c:${esc(l.color)}" data-act="fl" data-id="${esc(l.id)}" aria-pressed="${U.fl.has(l.id)}">${labTxt(l)}</button>`).join('');
   $('#fp').innerHTML=S.people.map(p=>`<button class="chip${U.fp.has(p.id)?' on':''}" style="--c:${esc(p.color)}" data-act="fp" data-id="${esc(p.id)}" aria-pressed="${U.fp.has(p.id)}">${avaHTML(p)}${esc(p.name)}</button>`).join('')}
 function render(){
   board.hidden=$('#jump').hidden=U.view!=='board';$('#cal').hidden=U.view!=='cal';$('#leave').hidden=U.view!=='leave';$('#apop').hidden=!U.bell;$('#abtn').classList.toggle('on',U.bell);$('#abtn').setAttribute('aria-expanded',U.bell);if(U.bell)renderAlerts();renderRemind();updBell();
@@ -700,19 +703,19 @@ ${U.isNew?'<h2 class="dh">New note</h2>':''}
 <label class="lbl" for="et">Title</label><input id="et" class="ttl" data-f="title" data-need="title" placeholder="What needs doing?" value="${esc(k.title)}">${REMOTE&&k.act&&!U.isNew?`<p class="actl">${esc(k.actBy)} ${esc(k.act)} · ${ago(k.actAt)}</p>`:''}
 <div class="row"><div><label class="lbl" for="ec">List</label><select id="ec" data-f="col">${S.cols.map(c=>`<option value="${esc(c.id)}"${c===col?' selected':''}>${esc(c.name)}</option>`).join('')}</select></div>
 <div><label class="lbl" for="edue">Due</label><input id="edue" type="date" data-f="due" data-need="due" value="${esc(k.due)}"></div>${k.due?'<button class="btn ghosty" data-act="nodue">Clear date</button>':''}</div>
-<span class="lbl">Labels</span><div class="chips" data-need="labels">${S.labels.map(l=>{const on=k.labels.includes(l.id);return`<button class="chip${on?' on':''}" style="--c:${esc(l.color)}" data-act="tlab" data-id="${esc(l.id)}" aria-pressed="${on}">${esc(l.name)}</button>`}).join('')}<button class="linkish" data-act="settings">+ Add labels in settings</button></div>
+<span class="lbl">Labels</span><div class="chips" data-need="labels">${S.labels.map(l=>{const on=k.labels.includes(l.id);return`<button class="chip${on?' on':''}" style="--c:${esc(l.color)}" data-act="tlab" data-id="${esc(l.id)}" aria-pressed="${on}">${labTxt(l)}</button>`}).join('')}<button class="linkish" data-act="settings">+ Add labels in settings</button></div>
 <span class="lbl">Person in charge</span><div class="chips" data-need="people">${S.people.map(p=>{const on=k.people.includes(p.id);return`<button class="chip${on?' on':''}" style="--c:${esc(p.color)}" data-act="tper" data-id="${esc(p.id)}" aria-pressed="${on}">${avaHTML(p)}${esc(p.name)}</button>`}).join('')}</div>
 <label class="lbl" for="epr">Progress <span id="prv">${k.progress}%</span></label><input id="epr" class="prg" type="range" min="0" max="100" step="5" data-f="progress" value="${k.progress}" style="--p:${k.progress}%;--pc:${pcolor(k.progress)}">
-<label class="lbl" for="eds">Notes</label><textarea id="eds" data-f="desc" data-need="desc" rows="4" placeholder="Details, links, brain dump…">${esc(k.desc)}</textarea>
-<span class="lbl">Comments</span><div class="cms">${k.comments.map(c=>`<div class="cm"><b>${esc(c.name)}</b> <small>${ago(c.at)}</small><p>${esc(c.text)}</p></div>`).join('')||'<p class="hint">No comments yet.</p>'}</div>
-<form class="cform"><input aria-label="Write a comment" placeholder="Write a comment…"><button class="btn">Post</button></form>
+${U.isNew||U.mdEdit||!k.desc?`<div class="mdh"><label class="lbl" for="eds">Notes</label><div class="mdbar" role="toolbar" aria-label="Formatting">${[['ul','• List'],['ck','☐ Checklist'],['b','<b>B</b>'],['i','<i>I</i>'],['a','Link']].map(([f,t])=>`<button class="btn ghosty sm" data-act="mdfmt" data-k="${f}"${f==='b'?' aria-label="Bold"':f==='i'?' aria-label="Italic"':''}>${t}</button>`).join('')}</div></div>
+<textarea id="eds" data-f="desc" data-need="desc" rows="5" placeholder="Details, links, brain dump…">${esc(k.desc)}</textarea>`
+:`<div class="mdh"><span class="lbl">Notes</span><button class="btn ghosty sm" data-act="mdedit">Edit notes</button></div><div class="md">${md(k.desc)}</div>`}
 <p class="miss" id="miss" role="alert" hidden></p><div class="foot">${U.isNew?'<button class="btn ghosty" data-act="cancelnew">Cancel</button><button class="btn" data-act="pin">Pin it</button>':`${OWNER||!REMOTE||k.by===S.me?'<button class="btn danger" data-act="delcard">Bin note</button>':'<span></span>'}<button class="btn" data-act="close">Done</button>`}</div></div>`}
 // new note: after a Pin attempt, outline what's still empty
 function updNeed(){if(!U.isNew||!U.tried||!S.cards[U.ed])return;const n=needs(S.cards[U.ed]),m=new Set(n.map(x=>x[0])),e=$('#miss');
   $$('[data-need]',dlg).forEach(x=>x.classList.toggle('need',m.has(x.dataset.need)));
   e.hidden=!n.length;e.textContent=n.length?`You haven't filled in: ${n.map(x=>x[1]).join(', ')}.`:''}
 function rerender(d,html){const s=$('.dlgin',d)?.scrollTop||0;d.innerHTML=html();$('.dlgin',d).scrollTop=s;if(d===dlg)updNeed()}
-function openCard(id){if(!S.cards[id])return;U.ed=id;U.tried=false;dlg.innerHTML=edHTML();updNeed();if(!dlg.open)dlg.showModal();$('#et').focus()}
+function openCard(id){if(!S.cards[id])return;U.ed=id;U.tried=false;U.mdEdit=false;dlg.innerHTML=edHTML();updNeed();if(!dlg.open)dlg.showModal();$('#et').focus()}
 dlg.addEventListener('close',()=>{const k=S.cards[U.ed];
   if(k&&U.isNew&&!k.title.trim()){colOf(k.id).cards=colOf(k.id).cards.filter(x=>x!==k.id);delete S.cards[k.id]}// closed a blank new note: drop it
   else if(k){if(U.isNew)U.justPinned=k.id;if(!k.title.trim())k.title='Untitled';save()}
@@ -730,8 +733,8 @@ ${REMOTE?`<p class="hint">Signed in as ${esc(WHO.email||'')}${OWNER?' (owner)':'
 <span class="lbl">People</span>${!OWNER?S.people.map(p=>`<div class="srow">${avaHTML(p)}<span>${esc(p.name)}</span></div>`).join(''):S.people.map(p=>`<div class="srow">${avaHTML(p)}<input data-pn="${esc(p.id)}" value="${esc(p.name)}" aria-label="Name">${REMOTE?`<input data-pe="${esc(p.id)}" type="email" value="${esc(p.email||'')}" aria-label="Company email">`:`<label class="me"><input type="radio" name="me" value="${esc(p.id)}"${p.id===S.me?' checked':''}>me</label>`}${p.id===S.me?'':`<button class="btn ghosty sm" data-act="delper" data-id="${esc(p.id)}" aria-label="Remove ${esc(p.name)}">X</button>`}</div>`).join('')}
 ${OWNER?`<form class="sadd${REMOTE?' two':''}" data-kind="per"><input placeholder="Add a person" aria-label="New person name">${REMOTE?`<input type="email" class="pe" placeholder="name@${esc(CFG.emailDomain||'company.com')}" aria-label="Their company email">`:''}<button class="btn">Add</button></form>`:''}
 ${REMOTE&&OWNER?'<p class="hint">Only people listed here can sign in, with their company Google account.</p>':''}
-<span class="lbl">Labels</span>${S.labels.map(l=>OWNER?`<div class="srow"><button class="sw" style="background:${esc(l.color)}" data-act="lcolor" data-id="${esc(l.id)}" aria-label="Change colour of ${esc(l.name)}"></button><input data-ln="${esc(l.id)}" value="${esc(l.name)}" aria-label="Label name"><button class="btn ghosty sm" data-act="dellab" data-id="${esc(l.id)}" aria-label="Delete label ${esc(l.name)}">X</button></div>`:`<div class="srow"><span class="sw" style="background:${esc(l.color)}"></span><span>${esc(l.name)}</span></div>`).join('')}
-<form class="sadd" data-kind="lab"><input placeholder="Add a label" aria-label="New label name"><button class="btn">Add</button></form>
+<span class="lbl">Labels</span>${S.labels.map(l=>OWNER?`<div class="srow"><button class="sw" style="background:${esc(l.color)}" data-act="lcolor" data-id="${esc(l.id)}" aria-label="Change colour of ${esc(l.name)}"></button>${iconSel(l.icon,`data-li="${esc(l.id)}"`)}<input data-ln="${esc(l.id)}" value="${esc(l.name)}" aria-label="Label name"><button class="btn ghosty sm" data-act="dellab" data-id="${esc(l.id)}" aria-label="Delete label ${esc(l.name)}">X</button></div>`:`<div class="srow"><span class="sw" style="background:${esc(l.color)}"></span><span>${labTxt(l)}</span></div>`).join('')}
+<form class="sadd" data-kind="lab">${iconSel('','')}<input placeholder="Add a label" aria-label="New label name"><button class="btn">Add</button></form>
 <span class="lbl">Board pets</span><label class="me"><input type="checkbox" id="petsOn"${petsOn()?' checked':''}> Let Oreo the cat and Kaya the corgi visit this board</label>${calmPets()?'<p class="hint">Reduce Motion is on for this device, so pets only come when you call them.</p>':''}<div class="row"><button class="btn" data-act="callpet">Call a pet</button></div>
 ${REMOTE&&OWNER?'<span class="lbl">Daily backup</span><p class="hint" id="bkup">Checking the last backup…</p>':''}
 <span class="lbl">Backup</span><p class="hint">${REMOTE?'The team board is saved online. Copy backup saves what you can see.':'Your board lives in this browser only. Copy a backup now and then; paste it here or load the file to restore.'}</p>
@@ -779,6 +782,32 @@ async function showBackup(){if(!REMOTE||!OWNER)return;const{data,error}=await sb
   const b=!error&&data?.[0];if(!b){e.textContent=error?`Couldn't check the backup: ${error.message}`:'No backup recorded yet. The next one runs at 2:30 am.';return}
   const t=Date.parse(b.at),d=new Date(t),late=Date.now()-t>26*36e5;
   e.innerHTML=`${late?'<b class="warnmsg">Late!</b> ':''}Last backup: <b>${DOW[d.getDay()]} ${d.getDate()} ${MONTH[d.getMonth()].slice(0,3)}, ${d.toLocaleTimeString([],{hour:'numeric',minute:'2-digit'})}</b> (${ago(t)})${b.changed?'':', nothing new since the one before'}. It runs every night at 2:30 am into the private pinpin-data repo on GitHub.${late?' Check pinpin-data › Actions on GitHub.':''}`}
+/* notes: plain text with a little markdown (- list, - [ ] checklist, **bold**, _italic_, [text](https://…), bare links),
+   shown formatted; checklist boxes tick right in the note */
+function md(src){const out=[];let list='';
+  const inl=t=>esc(t).replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g,(m,a,u)=>`<a href="${u}" target="_blank" rel="noopener">${a}</a>`)
+    .replace(/(^|[\s(])(https?:\/\/[^\s<]+)/g,(m,p,u)=>`${p}<a href="${u}" target="_blank" rel="noopener">${u}</a>`)
+    .replace(/\*\*(.+?)\*\*/g,'<b>$1</b>').replace(/(^|[^\w])_(.+?)_(?=[^\w]|$)/g,'$1<i>$2</i>');
+  const open=t=>{if(list!==t){if(list)out.push(`</${list==='ol'?'ol':'ul'}>`);if(t)out.push(t==='ol'?'<ol>':`<ul${t==='ck'?' class="ck"':''}>`);list=t}};
+  String(src).split('\n').forEach((l,i)=>{let m;
+    if(m=l.match(/^\s*[-*] \[( |x|X)\] ?(.*)$/)){open('ck');out.push(`<li><label><input type="checkbox" data-mdck="${i}"${m[1]===' '?'':' checked'}> <span>${inl(m[2])}</span></label></li>`)}
+    else if(m=l.match(/^\s*[-*] (.*)$/)){open('ul');out.push(`<li>${inl(m[1])}</li>`)}
+    else if(m=l.match(/^\s*\d+[.)] (.*)$/)){open('ol');out.push(`<li>${inl(m[1])}</li>`)}
+    else{open('');if(l.trim())out.push(`<p>${inl(l)}</p>`)}});
+  open('');return out.join('')}
+const ckCount=d=>{const all=String(d).match(/^\s*[-*] \[( |x|X)\]/gm)||[];if(!all.length)return'';const n=all.filter(x=>/x/i.test(x)).length;return`<span class="ic${n===all.length?' ckdone':''}" title="Checklist">☑${n}/${all.length}</span>`};
+// toolbar: wraps the selection, or starts lines with - / - [ ]
+function mdFmt(f){const t=$('#eds',dlg);if(!t)return;const a=t.selectionStart,z=t.selectionEnd,v=t.value,sel=v.slice(a,z);let ins,sa,sz;
+  if(f==='ul'||f==='ck'){const pre=f==='ul'?'- ':'- [ ] ',ls=v.lastIndexOf('\n',a-1)+1,blk=v.slice(ls,z)||'';
+    ins=blk.split('\n').map(l=>l.replace(/^\s*[-*] (\[[ xX]\] )?/,'')).map(l=>pre+l).join('\n');t.setRangeText(ins,ls,z,'end');}
+  else{const w={b:['**','**','bold'],i:['_','_','italic'],a:['[',`](${/^https?:\/\//.test(sel)?sel:'https://'})`,'link text']}[f];
+    const inner=f==='a'&&/^https?:\/\//.test(sel)?'link':sel||w[2];t.setRangeText(w[0]+inner+w[1],a,z,'end');
+    sa=a+w[0].length;sz=sa+inner.length;if(f==='a'&&!/^https?:\/\//.test(sel)&&sel){sa=a+w[0].length+inner.length+2;sz=sa+8}t.setSelectionRange(sa,sz)}
+  t.focus();t.dispatchEvent(new Event('input',{bubbles:true}))}
+document.addEventListener('change',e=>{const t=e.target;if(t.dataset?.mdck==null||!S.cards[U.ed])return;const k=S.cards[U.ed],L=k.desc.split('\n'),i=+t.dataset.mdck;
+  L[i]=L[i].replace(/\[( |x|X)\]/,t.checked?'[x]':'[ ]');k.desc=L.join('\n');touch(k);save();laterView()});
+const labTxt=l=>(l.icon?esc(l.icon)+' ':'')+esc(l.name);
+const iconSel=(cur,attr)=>`<select class="lic" ${attr} aria-label="Label icon">${LICONS.map(i=>`<option value="${i}"${i===(cur||'')?' selected':''}>${i||'No icon'}</option>`).join('')}</select>`;
 const armed=(b,txt)=>{if(b.dataset.armed)return true;b.dataset.armed=1;b.textContent=txt;return false};
 
 /* ---------- clicks ---------- */
@@ -816,6 +845,8 @@ document.addEventListener('click',e=>{
     case'add':{const id=uid();S.cards[id]={id,title:'',desc:'',due:'',progress:0,color:NOTE[hash(id)%NOTE.length],labels:[],people:REMOTE&&!OWNER?[S.me]:[],comments:[],made:Date.now(),by:S.me};col.cards.push(id);setPos(col,id);U.isNew=true;openCard(id);break}
     case'pin':if(!k.title.trim()){toast('Give it a title first.');$('#et').focus();break}
       if(needs(k).length&&!b.dataset.armed){U.tried=true;updNeed();armed(b,'Pin anyway');$('.foot',dlg).scrollIntoView({block:'nearest'});break}U.isNew=false;U.justPinned=k.id;save();dlg.close();break;
+    case'mdedit':U.mdEdit=true;rerender(dlg,edHTML);$('#eds',dlg).focus();break;
+    case'mdfmt':mdFmt(b.dataset.k);break;
     case'cancelnew':U.isNew=false;colOf(k.id).cards=colOf(k.id).cards.filter(x=>x!==k.id);delete S.cards[k.id];U.ed=null;dlg.close();break;
     case'report':{const txt=report();if(!txt){toast('Nothing to copy: no notes shown.');break}
       const show=()=>{setD.innerHTML=`<button class="btn ghosty x" data-act="close" aria-label="Close">X</button><div class="dlgin"><h2 class="dh">Copy this update</h2><p class="hint">Copying is blocked here. Select the text and copy it yourself.</p><textarea rows="14" readonly aria-label="Update text">${esc(txt)}</textarea></div>`;setD.showModal();$('textarea',setD).select()};
@@ -866,6 +897,7 @@ document.addEventListener('input',e=>{
   if(t.dataset.pn){per(t.dataset.pn).name=t.value;save();return}
   if(t.dataset.pe){per(t.dataset.pe).email=t.value.trim().toLowerCase();save();return}
   if(t.dataset.ln){lab(t.dataset.ln).name=t.value;save()}
+  if(t.dataset.li){lab(t.dataset.li).icon=t.value;save();renderView()}
 });
 document.addEventListener('change',e=>{
   const t=e.target,k=S.cards[U.ed];
@@ -884,10 +916,9 @@ document.addEventListener('submit',e=>{
     S.leave.push({id:uid(),person:F.person,type:F.type,half:F.half,from:F.from,to:F.half?F.from:F.to,reason:F.reason.trim(),made:Date.now(),by:S.me});
     toast(`Leave added: ${pname(F.person)}, ${F.type}, ${dtxt(n)}.`);U.lf={...F,from:'',to:'',reason:''};save();render();return}
   const v=(f.querySelector('textarea,input')?.value||'').trim();if(!v)return;
-  if(f.classList.contains('cform')){const k=S.cards[U.ed];touch(k);k.comments.push({id:uid(),by:S.me,name:per(S.me)?.name||'Me',text:v,at:Date.now()});save();rerender(dlg,edHTML);$('.dlgin',dlg).scrollTop=1e6;$('.cform input',dlg).focus();laterView();return}
   if(f.classList.contains('sadd')){const kind=f.dataset.kind,arr=kind==='per'?S.people:S.labels,em=($('.pe',f)?.value||'').trim().toLowerCase();
     if(REMOTE&&kind==='per'&&!(em.endsWith('@'+(CFG.emailDomain||''))&&em.indexOf('@')>0)){toast(`Add their @${CFG.emailDomain} email too.`);return}
-    arr.push({id:uid(),name:v,color:PAL[(arr.length*3)%PAL.length],...(kind==='per'&&REMOTE?{email:em}:{})});save();rerender(setD,setHTML);$(`.sadd[data-kind=${kind}] input`,setD).focus()}
+    arr.push({id:uid(),name:v,color:PAL[(arr.length*3)%PAL.length],...(kind==='per'&&REMOTE?{email:em}:{}),...(kind==='lab'?{icon:$('.lic',f).value}:{})});save();rerender(setD,setHTML);$(`.sadd[data-kind=${kind}] input`,setD).focus()}
 });
 document.addEventListener('keydown',e=>{
   const t=e.target;
@@ -957,7 +988,7 @@ const TBL={members:'pp_members',labels:'pp_labels',lists:'pp_lists',cards:'pp_ca
 // the board as database rows; sync() sends only rows that changed since the last load
 function rows(){return{
   members:S.people.map(p=>({id:p.id,name:p.name,email:p.email||'',color:p.color,is_owner:!!p.owner})),
-  labels:S.labels.map(l=>({id:l.id,name:l.name,color:l.color})),
+  labels:S.labels.map(l=>({id:l.id,name:l.name,color:l.color,icon:l.icon||''})),
   lists:S.cols.map((c,i)=>({id:c.id,name:c.name,pos:i,is_done:c.done,wip_limit:c.limit})),
   cards:S.cols.flatMap(c=>c.cards.map(id=>S.cards[id]).filter(Boolean).map(k=>({id:k.id,list_id:c.id,pos:k.pos??0,title:k.title,descr:k.desc,due:k.due||null,progress:k.progress,color:k.color,labels:k.labels,people:k.people}))),
   leave:S.leave.map(l=>({id:l.id,member:l.person,type:l.type,half:l.half||'',date_from:l.from,date_to:l.to,reason:l.reason||''})),
@@ -988,7 +1019,7 @@ async function pull(){
   if(dirty||syncing){pullWanted=true;return true}// local edits still on their way: load again after
   const[m,lb,l,c,lv,cm]=res.map(r=>r.data),ts=x=>x?Date.parse(x):null;
   S.people=m.sort((a,b)=>a.created_at.localeCompare(b.created_at)).map(x=>({id:x.id,name:x.name,email:x.email,color:x.color,owner:x.is_owner,avatar:x.avatar||''}));
-  S.labels=lb.map(x=>({id:x.id,name:x.name,color:x.color}));
+  S.labels=lb.map(x=>({id:x.id,name:x.name,color:x.color,icon:x.icon||''}));
   S.cards=Object.fromEntries(c.map(x=>[x.id,{id:x.id,title:x.title,desc:x.descr,due:x.due||'',progress:x.progress,color:x.color,labels:x.labels||[],people:x.people||[],comments:[],
     made:ts(x.created_at),by:x.created_by,pos:x.pos,doneAt:ts(x.done_at),archived:x.archived,act:x.act,actBy:x.act_by,actAt:ts(x.act_at)}]));
   for(const x of cm.sort((a,b)=>a.created_at.localeCompare(b.created_at)))S.cards[x.card_id]?.comments.push({id:x.id,by:x.author,name:x.author_name,text:x.body,at:ts(x.created_at)});
@@ -1001,7 +1032,7 @@ async function pull(){
 // add an old single-device backup to the team board; people matched by name
 function importBackup(s){s=normalize(s);const nm=x=>String(x).trim().toLowerCase(),find=(arr,n)=>arr.find(x=>nm(x.name)===nm(n));
   const pmap={};for(const p of s.people){const m=find(S.people,p.name)||(p.id===s.me?per(S.me):null);if(m)pmap[p.id]=m.id}
-  const lmap={};for(const l of s.labels){let m=find(S.labels,l.name);if(!m){m={id:uid(),name:l.name,color:l.color};S.labels.push(m)}lmap[l.id]=m.id}
+  const lmap={};for(const l of s.labels){let m=find(S.labels,l.name);if(!m){m={id:uid(),name:l.name,color:l.color,icon:LICONS.includes(l.icon)?l.icon:''};S.labels.push(m)}lmap[l.id]=m.id}
   let n=0;for(const c of s.cols){let col=find(S.cols,c.name);if(!col){col={id:uid(),name:c.name,cards:[],done:c.done,limit:c.limit};S.cols.push(col)}
     for(const id of c.cards){const k=s.cards[id];if(!k)continue;const nk={...k,id:uid(),labels:k.labels.map(x=>lmap[x]).filter(Boolean),people:k.people.map(x=>pmap[x]).filter(Boolean),comments:k.comments.map(x=>({...x,id:uid()}))};
       S.cards[nk.id]=nk;col.cards.push(nk.id);setPos(col,nk.id);n++}}

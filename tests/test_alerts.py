@@ -31,11 +31,11 @@ with sync_playwright() as p:
     monday = dt.date.today().weekday() == 0
     days_to_l3 = (dt.date.fromisoformat(nextwd(1)) - dt.date.today()).days
     lv_alert = 1 if days_to_l3 <= 3 else 0      # Sebas's MC: "tomorrow" or "in N days"
-    expect = 7 + lv_alert + (1 if monday else 0)  # Sebas also "applied" for the MC   # 4 + comment + list over limit (+ leave soon) (+ Monday nudge)
+    expect = 6 + lv_alert + (1 if monday else 0)  # Sebas also "applied" for the MC   # 4 + comment + list over limit (+ leave soon) (+ Monday nudge)
     assert pg.locator("#ann").inner_text() == str(expect), pg.locator("#ann").inner_text()
     pg.locator("#abtn").click(); pg.wait_for_timeout(200)
     txt = pg.locator(".alist").inner_text(); print(txt)
-    for want in ['"Soon note" is due in 2 days', '"Late note" is 4 days overdue', '"Idle note" in Doing has had no update for 10 days', "Sebas applied for AL", "Sebas is on MC", 'Sebas commented on "Soon note"', '"To do" has 2 notes, over its limit of 1']:
+    for want in ['"Soon note" is due in 2 days', '"Late note" is 4 days overdue', '"Idle note" in Doing has had no update for 10 days', "Sebas applied for AL", "Sebas is on MC", '"To do" has 2 notes, over its limit of 1']:
         assert want in txt, want
     assert "Fresh review" not in txt and "Done late" not in txt and "Me applied" not in txt
     pg.locator(".alit", has_text="is due in 2 days").click(); pg.wait_for_timeout(200)

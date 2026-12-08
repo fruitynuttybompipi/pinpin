@@ -62,13 +62,11 @@ with sync_playwright() as p:
     assert any(m["email"] == "sebas@dcstudio.my" for m in mem), mem
     pg.locator(".note", has_text="Team note").click()
     pg.locator("#dlg [data-act=tper]", has_text="Sebas").click()
-    pg.locator("#dlg .cform input").fill("please check"); pg.locator("#dlg .cform input").press("Enter")
     pg.locator("#ec").select_option(L[2]); pg.wait_for_timeout(200)
     pg.locator("#dlg [data-act=close]").last.click(); pg.wait_for_timeout(900)
     c = pg.evaluate("window.__db.pp_cards")[0]
     sebas = [m["id"] for m in pg.evaluate("window.__db.pp_members") if m["name"] == "Sebas"][0]
     assert c["list_id"] == L[2] and c["people"] == [sebas] and c["progress"] == 100, c
-    assert pg.evaluate("window.__db.pp_comments")[0]["body"] == "please check"
     # leave for the teammate
     pg.locator("[data-act=view][data-v=leave]").click()
     pg.locator("#lp").select_option(sebas)
