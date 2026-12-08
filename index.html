@@ -104,6 +104,7 @@ input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color])
   <button class="chip" id="farch" data-act="farch" style="--c:#ced4da" aria-pressed="false">Archived</button>
   <button class="btn ghosty" data-act="clearf">Clear</button>
 </section>
+<div class="bdban" id="bdban" hidden></div>
 <div class="sample" id="sample" hidden>These are sample notes to play with. Edit them or bin them. <button class="btn ghosty sm" data-act="nosample" aria-label="Hide this message">X</button></div>
 <div class="remind" id="remind" role="status" hidden></div>
 <nav class="jump" id="jump" aria-label="Jump to list"></nav>
@@ -138,6 +139,8 @@ input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color])
 .note h3{margin:0 0 8px;font:700 16.5px/1.3 var(--read);overflow-wrap:anywhere}
 .meta{display:flex;flex-wrap:wrap;align-items:center;gap:6px;font-size:14px}
 .lab,.due{padding:1px 7px;border:2px solid var(--line);white-space:nowrap}
+.bd{display:block;font-size:12px;line-height:1.2;color:#a61e4d;font-weight:700}.bdp{display:inline-flex;align-items:center;gap:2px}.bdp select{width:auto;min-width:0;padding:2px}
+.bdban{margin:8px 16px 0;padding:10px 14px;background:#ffdeeb;border:3px solid var(--line);box-shadow:4px 4px 0 rgba(0,0,0,.25);font-weight:700;color:#2a1a0e;text-align:center}
 .lab{background:var(--c)}.lab.brand,.chip.brand{font-weight:700;text-transform:uppercase;letter-spacing:.5px}.due{background:rgba(255,255,255,.6)}
 .mdh{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
 .md{padding:10px 12px;background:rgba(255,255,255,.55);border:2px dashed rgba(0,0,0,.25);overflow-wrap:anywhere}.md{white-space:pre-wrap}
@@ -503,12 +506,12 @@ function renderCal(){
   const lvOn=key=>S.leave.filter(l=>key>=l.from&&key<=l.to&&workday(pd(key))&&(!U.fp.size||U.fp.has(l.person)));
   const mini=([k,c])=>`<button class="mini ${dueState(k,c.done)}${c.done?' isdone':''}" data-open="${esc(k.id)}" style="--nc:${esc(k.color)}" title="${esc(k.title)}">${esc(k.title)}</button>`;
   const lvTag=l=>`<span class="lvm ${l.type}" title="${esc(pname(l.person))}: ${LT[l.type]}${l.half?' (half day '+l.half+')':''}">${esc(pname(l.person))} · ${l.type}${l.half?' ½':''}</span>`;
-  const holTag=key=>HOL[key]?`<span class="hn">${esc(HOL[key])}</span>`:'';
+  const holTag=key=>(HOL[key]?`<span class="hn">${esc(HOL[key])}</span>`:'')+bdays(key).map(p=>`<span class="bd">🎂 ${esc(p.name)}</span>`).join('');
   let cells='';
   for(let i=0;i<Math.ceil((start+days)/7)*7;i++){const d=i-start+1;if(d<1||d>days){cells+='<div class="day out" aria-hidden="true"></div>';continue}
     const key=keys[d-1];
     cells+=`<div class="day${key===t?' tod':''}${HOL[key]?' hol':''}"><b>${d}</b>${holTag(key)}${lvOn(key).map(lvTag).join('')}${(by[key]||[]).map(mini).join('')}</div>`}
-  const agenda=keys.filter(k=>HOL[k]||by[k]||lvOn(k).length).map(k=>`<h3>${['SUN','MON','TUE','WED','THU','FRI','SAT'][pd(k).getDay()]} ${pd(k).getDate()}${k===t?' · TODAY':''}</h3>${holTag(k)}${lvOn(k).map(lvTag).join('')}${(by[k]||[]).map(mini).join('')}`).join('');
+  const agenda=keys.filter(k=>HOL[k]||bdays(k).length||by[k]||lvOn(k).length).map(k=>`<h3>${['SUN','MON','TUE','WED','THU','FRI','SAT'][pd(k).getDay()]} ${pd(k).getDate()}${k===t?' · TODAY':''}</h3>${holTag(k)}${lvOn(k).map(lvTag).join('')}${(by[k]||[]).map(mini).join('')}`).join('');
   $('#cal').innerHTML=`<div class="calhead"><button class="btn ghosty" data-act="mon" data-d="-1" aria-label="Previous month">&lt;</button><h2>${MONTH[mo]} ${y}</h2><button class="btn ghosty" data-act="mon" data-d="1" aria-label="Next month">&gt;</button><button class="btn ghosty" data-act="mon" data-d="0">Today</button></div>
 <div class="grid">${['MO','TU','WE','TH','FR','SA','SU'].map(d=>`<div class="dow">${d}</div>`).join('')}${cells}</div>
 <p class="nod">${nod?`${nod} shown note${nod>1?'s have':' has'} no date yet. Open ${nod>1?'them':'it'} on the board to set one.`:'Every shown note has a date.'} Red days are Selangor public holidays.</p>
@@ -546,6 +549,9 @@ const HOL={'2026-09-01':'Selangor Sukma holiday','2026-09-16':'Malaysia Day','20
   '2027-02-24':'Nuzul Al-Quran','2027-03-10':'Hari Raya Aidilfitri','2027-03-11':'Hari Raya Aidilfitri (day 2)','2027-05-01':'Labour Day','2027-05-17':'Hari Raya Haji',
   '2027-05-20':'Wesak Day','2027-06-06':'Awal Muharram','2027-06-07':"Agong's Birthday",'2027-06-08':'Awal Muharram (replacement)','2027-08-15':'Maulidur Rasul',
   '2027-08-16':'Maulidur Rasul (replacement)','2027-08-31':'National Day','2027-09-16':'Malaysia Day','2027-10-28':'Deepavali','2027-12-11':"Sultan of Selangor's Birthday",'2027-12-25':'Christmas Day'};
+// team birthdays: people with bday "MM-DD" whose day falls on this date
+const bdays=key=>S.people.filter(p=>p.bday&&p.bday===key.slice(5));
+const MONTHS=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
 const workday=d=>d.getDay()%6&&!HOL[iso(d)];
 // working days from a to b inclusive: skips weekends and Selangor holidays
 const wdays=(a,b)=>{let n=0;for(const d=pd(a),e=pd(b);d<=e;d.setDate(d.getDate()+1))if(workday(d))n++;return n};
@@ -603,6 +609,10 @@ function alerts(){
         if(d<0){const n=Math.floor(-d/3);out.push({key:`late:${id}:${k.due}:${n}`,kind:'late',id,at:due+(n*3+1)*DAY,text:`${q(k)} is ${dtxt(-d)} overdue`})}}
       if(STALE.test(c.name)){const t=lastTouch(k),idle=Math.floor((now-t)/DAY);
         if(idle>=7){const n=Math.floor(idle/7);out.push({key:`stale:${id}:${n}`,kind:'stale',id,at:t+n*7*DAY,text:`${q(k)} in ${c.name} has had no update for ${dtxt(idle)}`})}}}}
+  {const t0=today(),y=t0.getFullYear();for(const p of S.people){if(!p.bday)continue;const[m,d]=p.bday.split('-').map(Number);
+    let at=new Date(y,m-1,d).getTime();if(at<t0.getTime())at=new Date(y+1,m-1,d).getTime();const n=Math.round((at-t0.getTime())/DAY),yr=new Date(at).getFullYear();
+    if(n===0)out.push({key:`bday:${p.id}:${yr}`,kind:'bday',go:'board',at,text:p.id===S.me?`Happy birthday, ${p.name}! 🎉 From the whole team`:`🎂 It's ${p.name}'s birthday today. Wish them!`});
+    else if(n===1&&p.id!==S.me)out.push({key:`bday1:${p.id}:${yr}`,kind:'bday',go:'board',at:at-DAY,text:`🎂 ${p.name}'s birthday is tomorrow`})}}
   for(const l of S.leave)if(l.made&&l.by!==S.me&&now-l.made<14*DAY)
     out.push({key:'leave:'+l.id,kind:'leave',go:'leave',at:l.made,text:`${pname(l.person)} applied for ${l.type}: ${lrange(l)} (${dtxt(ldays(l))})`});
   // someone else's leave coming up: 3 days before, the day before, and on the day
@@ -620,7 +630,7 @@ function alerts(){
   // Monday: nudge the owner to send the weekly update
   if(OWNER&&today().getDay()===1)out.push({key:'weekly:'+iso(today()),kind:'weekly',go:'copy',at:today().getTime(),text:"It's Monday: tap to copy the DC Weekly Update"});
   return out.sort((a,b)=>b.at-a.at).slice(0,15)}// newest 15 only; older ones drop off
-const AI={soon:()=>ICON.clock,late:()=>'!',stale:()=>'Zz',leave:()=>'LV',tag:()=>'@',cm:()=>ICON.bub,done:()=>'OK',wip:()=>'++',weekly:()=>ICON.clip};
+const AI={bday:()=>'🎂',soon:()=>ICON.clock,late:()=>'!',stale:()=>'Zz',leave:()=>'LV',tag:()=>'@',cm:()=>ICON.bub,done:()=>'OK',wip:()=>'++',weekly:()=>ICON.clip};
 function renderAlerts(){const A=alerts(),pop='Notification' in window&&Notification.permission==='default';
   const box=$('#apop');box.style.top=$('.rail').getBoundingClientRect().bottom+8+'px';
   box.innerHTML=`<div class="ahead"><h2 class="dh">Alerts</h2><button class="btn ghosty sm" data-act="readall"${A.some(a=>!seen.has(a.key))?'':' disabled'}>Mark all as read</button>${pop?'<button class="btn ghosty sm" data-act="popups">Pop-up alerts</button>':''}</div>
@@ -696,6 +706,7 @@ function render(){
   $('#fn').textContent=nFilters()?'·'+nFilters():'';
   $('#filters').hidden=!U.showF;renderFilters();
   $('#sample').hidden=!S.sample;
+  {const b=bdays(iso(today())),e=$('#bdban');e.hidden=!b.length;e.textContent=b.length?b.map(p=>p.id===S.me?`🎉 Happy birthday, ${p.name}!`:`🎂 Today is ${p.name}'s birthday. Wish them!`).join('  ·  '):''}
   renderView()}
 
 /* ---------- note editor ---------- */
@@ -736,7 +747,7 @@ function setHTML(){const me=per(S.me);return `<button class="btn ghosty x" data-
 <h2 class="dh">Board settings</h2>
 ${REMOTE?`<p class="hint">Signed in as ${esc(WHO.email||'')}${OWNER?' (owner)':''}. <button class="linkish" data-act="signout">Sign out</button></p>`:''}
 <span class="lbl">Your avatar</span><div class="srow">${me?avaHTML(me):''}<button class="btn ghosty" data-act="avedit">${me?.avatar?'Edit my avatar':'Make my pixel avatar'}</button></div>
-<span class="lbl">People</span>${!OWNER?S.people.map(p=>`<div class="srow">${avaHTML(p)}<span>${esc(p.name)}</span></div>`).join(''):S.people.map(p=>`<div class="srow">${avaHTML(p)}<input data-pn="${esc(p.id)}" value="${esc(p.name)}" aria-label="Name">${REMOTE?`<input data-pe="${esc(p.id)}" type="email" value="${esc(p.email||'')}" aria-label="Company email">`:`<label class="me"><input type="radio" name="me" value="${esc(p.id)}"${p.id===S.me?' checked':''}>me</label>`}${p.id===S.me?'':`<button class="btn ghosty sm" data-act="delper" data-id="${esc(p.id)}" aria-label="Remove ${esc(p.name)}">X</button>`}</div>`).join('')}
+<span class="lbl">People</span>${!OWNER?S.people.map(p=>`<div class="srow">${avaHTML(p)}<span>${esc(p.name)}</span></div>`).join(''):S.people.map(p=>`<div class="srow">${avaHTML(p)}<input data-pn="${esc(p.id)}" value="${esc(p.name)}" aria-label="Name">${REMOTE?`<input data-pe="${esc(p.id)}" type="email" value="${esc(p.email||'')}" aria-label="Company email">`:`<label class="me"><input type="radio" name="me" value="${esc(p.id)}"${p.id===S.me?' checked':''}>me</label>`}${bdayPick(p)}${p.id===S.me?'':`<button class="btn ghosty sm" data-act="delper" data-id="${esc(p.id)}" aria-label="Remove ${esc(p.name)}">X</button>`}</div>`).join('')}
 ${OWNER?`<form class="sadd${REMOTE?' two':''}" data-kind="per"><input placeholder="Add a person" aria-label="New person name">${REMOTE?`<input type="email" class="pe" placeholder="name@${esc(CFG.emailDomain||'company.com')}" aria-label="Their company email">`:''}<button class="btn">Add</button></form>`:''}
 ${REMOTE&&OWNER?'<p class="hint">Only people listed here can sign in, with their company Google account.</p>':''}
 <span class="lbl">Brands</span>${S.brands.map(b=>OWNER?`<div class="srow"><button class="sw" style="background:${esc(b.color)}" data-act="bcolor" data-id="${esc(b.id)}" aria-label="Change colour of ${esc(b.name)}"></button><input data-bn="${esc(b.id)}" value="${esc(b.name)}" aria-label="Brand name"><button class="btn ghosty sm" data-act="delbrand" data-id="${esc(b.id)}" aria-label="Delete brand ${esc(b.name)}">X</button></div>`:`<div class="srow"><span class="sw" style="background:${esc(b.color)}"></span><span>${esc(b.name)}</span></div>`).join('')}
@@ -795,6 +806,7 @@ const md=src=>esc(src).replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g,(m,a,u)=>
   .replace(/(^|[\s(])(https?:\/\/[^\s<]+)/g,(m,p,u)=>`${p}<a href="${u}" target="_blank" rel="noopener">${u}</a>`);
 const labTxt=l=>(l.icon?esc(l.icon)+' ':'')+esc(l.name);
 const iconSel=(cur,attr)=>`<select class="lic" ${attr} aria-label="Label icon">${LICONS.map(i=>`<option value="${i}"${i===(cur||'')?' selected':''}>${i||'No icon'}</option>`).join('')}</select>`;
+const bdayPick=p=>{const[m,d]=(p.bday||'-').split('-');return`<span class="bdp" title="Birthday">🎂<select data-bm="${esc(p.id)}" aria-label="${esc(p.name)} birthday month"><option value="">–</option>${MONTHS.map((x,i)=>`<option value="${String(i+1).padStart(2,'0')}"${+m===i+1?' selected':''}>${x}</option>`).join('')}</select><select data-bd="${esc(p.id)}" aria-label="${esc(p.name)} birthday day"><option value="">–</option>${Array.from({length:31},(_,i)=>`<option${+d===i+1?' selected':''}>${i+1}</option>`).join('')}</select></span>`};
 const armed=(b,txt)=>{if(b.dataset.armed)return true;b.dataset.armed=1;b.textContent=txt;return false};
 
 /* ---------- clicks ---------- */
@@ -887,6 +899,8 @@ document.addEventListener('input',e=>{
   if(t.dataset.pe){per(t.dataset.pe).email=t.value.trim().toLowerCase();save();return}
   if(t.dataset.ln){lab(t.dataset.ln).name=t.value;save()}
   if(t.dataset.bn){brand(t.dataset.bn).name=t.value;save()}
+  if(t.dataset.bm||t.dataset.bd){const p=per(t.dataset.bm||t.dataset.bd),r=t.closest('.bdp'),m=$('[data-bm]',r).value,d=$('[data-bd]',r).value;
+    p.bday=m&&d?`${m}-${String(d).padStart(2,'0')}`:'';save();render()}
   if(t.dataset.li){lab(t.dataset.li).icon=t.value;save();renderView()}
 });
 document.addEventListener('change',e=>{
@@ -977,7 +991,7 @@ function celebrate(el){
 const TBL={members:'pp_members',labels:'pp_labels',lists:'pp_lists',cards:'pp_cards',leave:'pp_leave',comments:'pp_comments',brands:'pp_brands'};
 // the board as database rows; sync() sends only rows that changed since the last load
 function rows(){return{
-  members:S.people.map(p=>({id:p.id,name:p.name,email:p.email||'',color:p.color,is_owner:!!p.owner})),
+  members:S.people.map(p=>({id:p.id,name:p.name,email:p.email||'',color:p.color,is_owner:!!p.owner,bday:p.bday||null})),
   labels:S.labels.map(l=>({id:l.id,name:l.name,color:l.color,icon:l.icon||''})),
   brands:S.brands.map(b=>({id:b.id,name:b.name,color:b.color})),
   lists:S.cols.map((c,i)=>({id:c.id,name:c.name,pos:i,is_done:c.done,wip_limit:c.limit})),
@@ -1009,7 +1023,7 @@ async function pull(){
   const bad=res.find(r=>r.error);if(bad){gate(`Couldn't load the board: ${bad.error.message}`,false,true);return false}
   if(dirty||syncing){pullWanted=true;return true}// local edits still on their way: load again after
   const[m,lb,l,c,lv,cm,br]=res.map(r=>r.data),ts=x=>x?Date.parse(x):null;
-  S.people=m.sort((a,b)=>a.created_at.localeCompare(b.created_at)).map(x=>({id:x.id,name:x.name,email:x.email,color:x.color,owner:x.is_owner,avatar:x.avatar||''}));
+  S.people=m.sort((a,b)=>a.created_at.localeCompare(b.created_at)).map(x=>({id:x.id,name:x.name,email:x.email,color:x.color,owner:x.is_owner,avatar:x.avatar||'',bday:x.bday||''}));
   S.labels=lb.map(x=>({id:x.id,name:x.name,color:x.color,icon:x.icon||''}));
   S.brands=br.sort((a,b)=>a.created_at.localeCompare(b.created_at)).map(x=>({id:x.id,name:x.name,color:x.color}));
   S.cards=Object.fromEntries(c.map(x=>[x.id,{id:x.id,title:x.title,desc:x.descr,due:x.due||'',progress:x.progress,color:x.color,labels:x.labels||[],people:x.people||[],brand:x.brand||'',comments:[],

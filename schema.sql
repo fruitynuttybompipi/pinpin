@@ -25,6 +25,8 @@ create table if not exists public.pp_members (
   created_at timestamptz not null default now()
 );
 create unique index if not exists pp_members_email_idx on public.pp_members (lower(email));
+-- birthday as MM-DD (no year); the owner sets it in Settings, everyone sees it on the calendar
+alter table public.pp_members add column if not exists bday text check (bday ~ '^[01][0-9]-[0-3][0-9]$');
 -- pixel avatar code (avatar.js), each person sets their own through pp_set_avatar
 alter table public.pp_members add column if not exists avatar text;
 do $$ begin

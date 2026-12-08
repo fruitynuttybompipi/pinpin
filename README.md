@@ -8,6 +8,7 @@ A pixel-art corkboard kanban board for the DC team. Tasks are sticky notes held 
 - On leave tab: AL / MC, half days, working-day counts, reminders the working day before
 - Copy button: a ready-to-paste **DC Weekly Update** for chat (To do, Doing, Review, Done, then leave)
 - Pixel avatars: everyone picks one on their first visit (body, skin, hair, hair colour, face, shirt) and can change it in Settings. They also show on the Content Calendar, which loads `avatar.js` from this site.
+- Birthdays: the owner sets each person's birthday (month and day) in Settings. It shows on the calendar with a cake, the bell tells the team the day before and on the day, and the board shows a birthday banner that day.
 - Brands (DINYAN, Musang Maju, Amway, Gold In, Internal by default): one per note, picked above Labels; the owner adds, renames, recolours or deletes them in Settings
 - Labels are made in Settings; notes pick from them
 - Deleting a list or clearing the board asks for the owner PIN (only its SHA-256 is in the code; it stops slips, not a determined person)
