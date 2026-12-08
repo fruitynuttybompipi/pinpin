@@ -13,8 +13,9 @@
 -- You get a message when (only for things a teammate does, not you):
 --   Calendar: a post is submitted for approval
 --   PINPIN:   a note is moved into Review, a comment is added, leave is applied for
--- And on weekdays at 8:30am (Malaysia time): who is on leave the next working day,
--- notes due today, overdue count, and posts still waiting for approval. Skipped when there is nothing.
+-- And on weekdays at 10am (Malaysia time): who is on leave the next working day, notes due today, overdue count,
+-- notes with no update for 2+ working days (Review: 3+), and posts still waiting for approval.
+-- On a quiet day it says so ("Nothing special going on today").
 
 create extension if not exists pg_net;
 create extension if not exists pg_cron;
@@ -111,13 +112,21 @@ create trigger wa_leave after insert on public.pp_leave
   for each row execute function private.wa_leave();
 
 -- ---------- Weekday morning summary ----------
+-- working days (Mon-Fri) from a moment to today, Malaysia time
+create or replace function private.workdays_since(t timestamptz) returns int
+language sql stable as $$
+  select count(*)::int from generate_series((t at time zone 'Asia/Kuala_Lumpur')::date + 1,
+    (now() at time zone 'Asia/Kuala_Lumpur')::date, interval '1 day') d
+  where extract(isodow from d) < 6;
+$$;
+
 create or replace function private.wa_daily() returns void
 language plpgsql security definer set search_path = public as $$
 declare
   today date := (now() at time zone 'Asia/Kuala_Lumpur')::date;
   -- shortcut: skips weekends only, not public holidays; add the Selangor list here if Monday-after-holiday matters
   nxt date := today + case extract(isodow from today)::int when 5 then 3 when 6 then 2 else 1 end;
-  away text; due text; late int; pending int;
+  away text; due text; late int; pending int; stale text; review text;
 begin
   select string_agg(format('• %s · %s%s', m.name, l.type, case when l.half <> '' then ' (' || l.half || ')' else '' end), E'\n' order by m.name)
     into away from public.pp_leave l join public.pp_members m on m.id = l.member
@@ -127,17 +136,31 @@ begin
     where c.due = today and not li.is_done and not c.archived;
   select count(*) into late from public.pp_cards c join public.pp_lists li on li.id = c.list_id
     where c.due < today and not li.is_done and not c.archived;
+  -- idle = working days since the last edit, move or comment (reordering doesn't count); Ideas and Done are left out
+  with idle as (
+    select coalesce(nullif(c.title, ''), '(untitled)') title, lower(trim(li.name)) = 'review' rev,
+      coalesce((select string_agg(m.name, ', ' order by m.name) from public.pp_members m where m.id = any(c.people)), 'no one') who,
+      private.workdays_since(greatest(coalesce(c.act_at, c.updated_at),
+        coalesce((select max(k.created_at) from public.pp_comments k where k.card_id = c.id), '-infinity'))) days
+    from public.pp_cards c join public.pp_lists li on li.id = c.list_id
+    where not li.is_done and not c.archived and lower(trim(li.name)) <> 'ideas')
+  select string_agg(format('• %s · %s · %sd', title, who, days), E'\n' order by days desc, title) filter (where not rev and days >= 2),
+         string_agg(format('• %s · %s · %sd', title, who, days), E'\n' order by days desc, title) filter (where rev and days >= 3)
+    into stale, review from idle;
   pending := case when to_regclass('public.posts') is not null
     then (select count(*) from public.posts where status = 'pending') else 0 end;
-  if away is null and due is null and late = 0 and pending = 0 then return; end if;
   perform private.wa(concat_ws(E'\n\n',
     '☀️ Good morning · ' || to_char(today, 'Dy DD Mon'),
     case when away is not null then '🌴 On leave ' || case when nxt = today + 1 then 'tomorrow' else to_char(nxt, 'Dy DD Mon') end || E':\n' || away end,
     case when due is not null then E'📌 Due today:\n' || due end,
     case when late > 0 then '⏰ Overdue notes: ' || late end,
-    case when pending > 0 then '📝 Posts waiting for approval: ' || pending end));
+    case when stale is not null then E'💤 No update for 2+ working days:\n' || stale end,
+    case when review is not null then E'👀 Stuck in Review 3+ working days:\n' || review end,
+    case when pending > 0 then '📝 Posts waiting for approval: ' || pending end,
+    case when away is null and due is null and late = 0 and stale is null and review is null and pending = 0
+      then 'Nothing special going on today 🙂' end));
 end $$;
 revoke execute on function private.wa_daily() from public, anon, authenticated;
 
--- 00:30 UTC = 8:30am Malaysia, Monday to Friday (re-running this file just updates the job)
-select cron.schedule('whatsapp-daily', '30 0 * * 1-5', 'select private.wa_daily()');
+-- 02:00 UTC = 10am Malaysia, Monday to Friday (re-running this file just updates the job)
+select cron.schedule('whatsapp-daily', '0 2 * * 1-5', 'select private.wa_daily()');

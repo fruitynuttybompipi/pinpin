@@ -36,15 +36,30 @@ update posts set status = 'draft'; update posts set status = 'pending';
 reset role;
 select count(*) from net.sent;
 
-\echo daily summary (expect 1 message with Due today, Overdue, Posts waiting)
+\echo daily summary (expect Due today, Overdue, No update: Idle note, Stuck in Review: Banner, Posts waiting; no Fresh note, no Idea)
 update pp_cards set due = (now() at time zone 'Asia/Kuala_Lumpur')::date where title = 'Banner';
 insert into pp_cards (list_id, title, due) select id, 'Old', '2026-01-01' from pp_lists where name = 'To do';
+insert into pp_cards (list_id, title) select id, 'Idle note' from pp_lists where name = 'Doing';
+insert into pp_cards (list_id, title) select id, 'Fresh note' from pp_lists where name = 'Doing';
+insert into pp_cards (list_id, title) select id, 'Idea' from pp_lists where name = 'Ideas';
+alter table pp_cards disable trigger pp_card_stamp;
+update pp_cards set act_at = now() - interval '10 days' where title in ('Idle note', 'Banner', 'Idea');
+update pp_cards set people = array[(select id from pp_members where name = 'Sebas')] where title = 'Idle note';
+alter table pp_cards enable trigger pp_card_stamp;
+delete from pp_comments;
 select private.wa_daily();
 select params ->> 'text' from net.sent;
 delete from net.sent;
-\echo empty day sends nothing (expect 0)
-delete from pp_cards; delete from posts;
+\echo a comment counts as an update (expect no Stuck in Review section)
+insert into pp_comments (card_id, body) select id, 'nudge' from pp_cards where title = 'Banner';
 select private.wa_daily();
-select count(*) from net.sent;
-\echo cron job (expect whatsapp-daily 30 0 * * 1-5)
+select position('Stuck in Review' in params ->> 'text') = 0 from net.sent;
+delete from net.sent;
+\echo quiet day (expect 1 message: Nothing special going on today)
+delete from pp_cards; delete from posts; delete from pp_leave;
+select private.wa_daily();
+select params ->> 'text' from net.sent;
+\echo workdays_since a Friday seen on Monday (expect 1)
+select private.workdays_since('2026-12-04 12:00+08') - private.workdays_since('2026-12-07 12:00+08');
+\echo cron job (expect whatsapp-daily 0 2 * * 1-5)
 select jobname, schedule from cron.job;
