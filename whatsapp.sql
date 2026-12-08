@@ -1,0 +1,140 @@
+-- WhatsApp alerts to the owner (CallMeBot) for PINPIN and the Content Calendar
+-- Both apps share one Supabase project, so this one file covers both.
+-- Run AFTER schema.sql (and the calendar's schema.sql): Supabase > SQL Editor > New query > paste > Run.
+-- Safe to run again: it keeps your phone number and key.
+--
+-- Then set your number and key ONCE in the SQL Editor (never put them in this file: the repo is public):
+--   update private.notify_config set phone = '+60123456789', apikey = '1234567' where id = 1;
+-- Test:   select private.wa('PINPIN test 👋');
+-- Pause:  update private.notify_config set enabled = false where id = 1;
+--
+-- You get a message when (only for things a teammate does, not you):
+--   Calendar: a post is submitted for approval
+--   PINPIN:   a note is moved into Review, a comment is added, leave is applied for
+-- And on weekdays at 8:30am (Malaysia time): who is on leave the next working day,
+-- notes due today, overdue count, and posts still waiting for approval. Skipped when there is nothing.
+
+create extension if not exists pg_net;
+create extension if not exists pg_cron;
+create schema if not exists private;
+
+-- ---------- Your number and key (not exposed to the websites) ----------
+create table if not exists private.notify_config (
+  id int primary key default 1 check (id = 1),
+  phone text not null default '',
+  apikey text not null default '',
+  enabled boolean not null default true
+);
+alter table private.notify_config enable row level security;
+insert into private.notify_config (id) values (1) on conflict (id) do nothing;
+
+-- ---------- Send one WhatsApp message ----------
+-- pg_net queues the request and sends it after the save commits, so a slow or failed send never blocks the app.
+create or replace function private.wa(msg text) returns void
+language plpgsql security definer set search_path = public as $$
+declare c private.notify_config;
+begin
+  select * into c from private.notify_config where id = 1;
+  if c.id is null or not c.enabled or c.phone = '' or c.apikey = '' then return; end if;
+  perform net.http_get('https://api.callmebot.com/whatsapp.php',
+    jsonb_build_object('phone', c.phone, 'apikey', c.apikey, 'text', left(msg, 1500)));
+exception when others then
+  raise warning 'WhatsApp alert not sent: %', sqlerrm;   -- never stop the save
+end $$;
+revoke execute on function private.wa(text) from public, anon, authenticated;
+
+-- ---------- Content Calendar: post submitted for approval ----------
+create or replace function private.wa_post() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  if new.status = 'pending' and (tg_op = 'INSERT' or old.status is distinct from 'pending') and not public.is_owner() then
+    perform private.wa(format(E'📝 *Post for approval*\n%s · %s\n%s\nby %s\nhttps://fruitynuttybompipi.github.io/content-calendar/',
+      coalesce((select name from public.brands where id = new.brand_id), 'Post'),
+      to_char(new.post_date, 'Dy DD Mon'),
+      left(new.caption, 120),
+      coalesce((select name from public.team_members where lower(email) = public.my_email()), public.my_email())));
+  end if;
+  return null;
+end $$;
+drop trigger if exists wa_post on public.posts;
+create trigger wa_post after insert or update of status on public.posts
+  for each row execute function private.wa_post();
+
+-- ---------- PINPIN: note moved into Review ----------
+create or replace function private.wa_card() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  if (tg_op = 'INSERT' or new.list_id is distinct from old.list_id) and not public.pp_is_owner()
+     and exists (select 1 from public.pp_lists where id = new.list_id and lower(trim(name)) = 'review') then
+    perform private.wa(format(E'👀 *Ready for review*\n%s\nby %s\nhttps://fruitynuttybompipi.github.io/pinpin/',
+      coalesce(nullif(new.title, ''), '(untitled)'), new.act_by));
+  end if;
+  return null;
+end $$;
+drop trigger if exists wa_card on public.pp_cards;
+create trigger wa_card after insert or update of list_id on public.pp_cards
+  for each row execute function private.wa_card();
+
+-- ---------- PINPIN: new comment ----------
+create or replace function private.wa_comment() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  if not public.pp_is_owner() then
+    perform private.wa(format(E'💬 *%s* on "%s"\n%s',
+      new.author_name, (select title from public.pp_cards where id = new.card_id), left(new.body, 300)));
+  end if;
+  return null;
+end $$;
+drop trigger if exists wa_comment on public.pp_comments;
+create trigger wa_comment after insert on public.pp_comments
+  for each row execute function private.wa_comment();
+
+-- ---------- PINPIN: leave applied ----------
+create or replace function private.wa_leave() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  if not public.pp_is_owner() then
+    perform private.wa(format(E'🌴 *Leave applied*\n%s · %s%s\n%s%s',
+      (select name from public.pp_members where id = new.member), new.type,
+      case when new.half <> '' then ' (' || new.half || ')' else '' end,
+      case when new.date_to = new.date_from then to_char(new.date_from, 'Dy DD Mon')
+           else to_char(new.date_from, 'Dy DD Mon') || ' – ' || to_char(new.date_to, 'Dy DD Mon') end,
+      case when new.reason <> '' then E'\n' || new.reason else '' end));
+  end if;
+  return null;
+end $$;
+drop trigger if exists wa_leave on public.pp_leave;
+create trigger wa_leave after insert on public.pp_leave
+  for each row execute function private.wa_leave();
+
+-- ---------- Weekday morning summary ----------
+create or replace function private.wa_daily() returns void
+language plpgsql security definer set search_path = public as $$
+declare
+  today date := (now() at time zone 'Asia/Kuala_Lumpur')::date;
+  -- shortcut: skips weekends only, not public holidays; add the Selangor list here if Monday-after-holiday matters
+  nxt date := today + case extract(isodow from today)::int when 5 then 3 when 6 then 2 else 1 end;
+  away text; due text; late int; pending int;
+begin
+  select string_agg(format('• %s · %s%s', m.name, l.type, case when l.half <> '' then ' (' || l.half || ')' else '' end), E'\n' order by m.name)
+    into away from public.pp_leave l join public.pp_members m on m.id = l.member
+    where nxt between l.date_from and l.date_to;
+  select string_agg('• ' || coalesce(nullif(c.title, ''), '(untitled)'), E'\n' order by c.title)
+    into due from public.pp_cards c join public.pp_lists li on li.id = c.list_id
+    where c.due = today and not li.is_done and not c.archived;
+  select count(*) into late from public.pp_cards c join public.pp_lists li on li.id = c.list_id
+    where c.due < today and not li.is_done and not c.archived;
+  pending := case when to_regclass('public.posts') is not null
+    then (select count(*) from public.posts where status = 'pending') else 0 end;
+  if away is null and due is null and late = 0 and pending = 0 then return; end if;
+  perform private.wa(concat_ws(E'\n\n',
+    '☀️ *Good morning* · ' || to_char(today, 'Dy DD Mon'),
+    case when away is not null then '🌴 On leave ' || case when nxt = today + 1 then 'tomorrow' else to_char(nxt, 'Dy DD Mon') end || E':\n' || away end,
+    case when due is not null then E'📌 Due today:\n' || due end,
+    case when late > 0 then '⏰ Overdue notes: ' || late end,
+    case when pending > 0 then '📝 Posts waiting for approval: ' || pending end));
+end $$;
+revoke execute on function private.wa_daily() from public, anon, authenticated;
+
+-- 00:30 UTC = 8:30am Malaysia, Monday to Friday (re-running this file just updates the job)
+select cron.schedule('whatsapp-daily', '30 0 * * 1-5', 'select private.wa_daily()');
