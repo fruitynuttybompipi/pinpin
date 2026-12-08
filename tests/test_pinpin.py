@@ -31,8 +31,9 @@ with sync_playwright() as p:
     pg.keyboard.type("Test note")
     pg.locator("#dlg [data-act=pin]").click()          # first click lists what's missing
     assert pg.locator("#dlg[open]").count() == 1, "pin asks first"
-    assert "due date" in pg.locator("#miss").inner_text() and "notes" not in pg.locator("#miss").inner_text().lower(), "missing message"
-    assert pg.locator("#dlg [data-need=desc].need").count() == 0, "notes optional"
+    miss = pg.locator("#miss").inner_text()
+    assert "person in charge" in miss and not any(w in miss for w in ("due date", "label", "notes")), miss
+    assert pg.locator("#dlg [data-need=desc].need, #dlg [data-need=due].need, #dlg [data-need=labels].need").count() == 0, "due, labels, notes optional"
     pg.locator("#dlg [data-act=pin]").click()
     pg.wait_for_timeout(300)
     assert pg.locator(".note", has_text="Test note").count() == 1, "note added"
@@ -65,16 +66,12 @@ with sync_playwright() as p:
     assert pg.locator("#dlg [data-act=tbrand]").all_inner_texts() == ["DINYAN", "MUSANG MAJU", "AMWAY", "GOLD IN", "INTERNAL"], pg.locator("#dlg [data-act=tbrand]").all_inner_texts()
     pg.locator("#dlg [data-act=tbrand]", has_text="Amway").click()
     assert pg.locator("#dlg .cform").count() == 0, "no comments section"
-    # notes: toolbar makes a checklist, bold and a link; shown formatted, boxes tick in place
-    pg.locator("#eds").fill("Shot list")
-    pg.locator("#eds").evaluate("e=>e.setSelectionRange(e.value.length,e.value.length)")
-    pg.locator("#eds").press("Enter"); pg.locator("#eds").type("Hero shot")
-    pg.locator("#dlg [data-act=mdfmt][data-k=ck]").click()
-    pg.locator("#eds").press("End"); pg.locator("#eds").press("Enter"); pg.locator("#eds").type("- [ ] Flat lay")
-    pg.locator("#eds").press("Enter"); pg.locator("#eds").type("big ")
-    pg.locator("#dlg [data-act=mdfmt][data-k=b]").click()
-    pg.locator("#eds").press("End"); pg.locator("#eds").type(" see https://example.com/brief_v2 <b>x</b>")
-    assert pg.locator("#eds").input_value() == "Shot list\n- [ ] Hero shot\n- [ ] Flat lay\nbig **bold** see https://example.com/brief_v2 <b>x</b>", pg.locator("#eds").input_value()
+    # notes: plain text, Link button makes a link, links open in a new tab, HTML stays text
+    assert pg.locator("#dlg [data-act=mdfmt]").count() == 1, "Link is the only formatting button"
+    pg.locator("#eds").fill("brief"); pg.locator("#eds").evaluate("e=>e.setSelectionRange(0,5)")
+    pg.locator("#dlg [data-act=mdfmt]").click(); pg.keyboard.type("https://example.com/brief_v2")
+    pg.locator("#eds").press("End"); pg.locator("#eds").type("\n- [ ] Hero shot <b>x</b>")
+    assert pg.locator("#eds").input_value() == "[brief](https://example.com/brief_v2)\n- [ ] Hero shot <b>x</b>", pg.locator("#eds").input_value()
     pg.locator("#edue").fill(__import__("datetime").date.today().isoformat())
     assert pg.locator("#prv").inner_text() == "100%", "done list sets 100%"
     pg.locator("#epr").evaluate("e=>{e.value=35;e.dispatchEvent(new Event('input',{bubbles:true}))}")
@@ -84,16 +81,12 @@ with sync_playwright() as p:
     pg.wait_for_timeout(300)
     pg.locator(".note", has_text="Test note").click()
     md = pg.locator("#dlg .md")
-    assert md.locator("input[type=checkbox]").count() == 2 and md.locator("b", has_text="bold").count() == 1, md.inner_html()
-    assert md.locator("a[href='https://example.com/brief_v2'][target=_blank]").count() == 1 and "&lt;b&gt;x" in md.inner_html(), md.inner_html()
-    md.locator("input[type=checkbox]").first.check(); pg.wait_for_timeout(100)
-    pg.wait_for_timeout(400)
-    assert any("- [x] Hero shot" in c["desc"] for c in pg.evaluate("Object.values(JSON.parse(localStorage.getItem('pinpin.v1')).cards)")), "tick saved"
+    assert md.locator("a[href='https://example.com/brief_v2'][target=_blank]", has_text="brief").count() == 1 and "- [ ] Hero shot &lt;b&gt;x" in md.inner_html(), md.inner_html()
     pg.locator("#dlg [data-act=close]").last.click()
     n = pg.locator(".note", has_text="Test note")
     pg.wait_for_timeout(300)
     assert n.locator(".lab.brand").inner_text().upper() == "AMWAY", "brand on the note"
-    assert "1/2" in n.locator(".meta").inner_text() and "⭐ Brand A" in n.locator(".meta").inner_text(), n.locator(".meta").inner_text()
+    assert "⭐ Brand A" in n.locator(".meta").inner_text(), n.locator(".meta").inner_text()
     pg.wait_for_timeout(300)  # dialog close event re-renders async
     assert n.locator(".lab", has_text="Brand A").count() == 1, "label shown"
     assert n.locator(".due").count() == 1, "due shown"

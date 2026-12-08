@@ -140,9 +140,8 @@ input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color])
 .lab,.due{padding:1px 7px;border:2px solid var(--line);white-space:nowrap}
 .lab{background:var(--c)}.lab.brand,.chip.brand{font-weight:700;text-transform:uppercase;letter-spacing:.5px}.due{background:rgba(255,255,255,.6)}
 .mdh{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}.mdbar{display:flex;gap:6px;flex-wrap:wrap}.mdbar .btn{min-width:40px}
-.md{padding:10px 12px;background:rgba(255,255,255,.55);border:2px dashed rgba(0,0,0,.25);overflow-wrap:anywhere}.md p{margin:0 0 6px}.md ul,.md ol{margin:0 0 6px;padding-left:22px}
-.md ul.ck{list-style:none;padding-left:0}.md ul.ck label{display:flex;gap:8px;align-items:flex-start;cursor:pointer}.md ul.ck input{width:18px;height:18px;margin-top:2px;flex:none;accent-color:#2f9e44}
-.md ul.ck input:checked+span{text-decoration:line-through;opacity:.6}.md a{color:#1c4fd8;text-decoration:underline}.ic.ckdone{color:#2f9e44}
+.md{padding:10px 12px;background:rgba(255,255,255,.55);border:2px dashed rgba(0,0,0,.25);overflow-wrap:anywhere}.md{white-space:pre-wrap}
+.md a{color:#1c4fd8;text-decoration:underline}
 .due.over{background:var(--red);color:#fff}.due.today{background:#ff922b}.due.soon{background:#ffe066}.due.ok{background:#69db7c}
 .progrow{display:flex;align-items:center;gap:8px;margin:0 0 8px;font:10px "Press Start 2P",monospace}
 .prog{position:relative;flex:1;height:12px;border:2px solid var(--line);background:rgba(255,255,255,.6)}
@@ -437,7 +436,7 @@ function dueText(k,st){if(!st||st==='ok')return fmt(k.due);const d=daysTo(k);ret
 // what needs attention on a note that isn't done yet
 function hot(k,col){if(col?.done)return[];const st=dueState(k,false),h=[];if(st==='over')h.push('late');else if(st)h.push('soon');if(k.labels.some(l=>/urgent/i.test(lab(l)?.name||'')))h.push('urgent');return h}
 const pcolor=p=>p>=100?'#2f9e44':p>=60?'#69db7c':p>=30?'#ffd43b':'#ff922b';
-const NEED=[['title','title'],['due','due date'],['labels','label'],['people','person in charge']];// notes are optional
+const NEED=[['title','title'],['people','person in charge']];// due date, labels and notes are optional
 const needs=k=>NEED.filter(([f])=>Array.isArray(k[f])?!k[f].length:!String(k[f]).trim());
 function ago(t){const m=(Date.now()-t)/6e4;if(m<1)return'just now';if(m<60)return`${m|0}m ago`;if(m<1440)return`${m/60|0}h ago`;const d=new Date(t);return`${MON[d.getMonth()]} ${d.getDate()}`}
 // archived: in a done list and either flagged (more than 20 there) or done 3+ weeks ago
@@ -471,7 +470,7 @@ function noteHTML(k,col){
   return `<article class="note${col.done?' isdone':''}${ar?' arch':''}${match(k)?'':' hide'}${h.map(x=>' '+x).join('')}" tabindex="0" data-id="${esc(k.id)}" style="--nc:${esc(k.color)};--r:${r}deg" aria-label="${esc(k.title)}">
 <span class="pin">${pinSvg(k.id)}</span>${als?`<span class="als">${als}</span>`:''}<h3>${esc(k.title)}</h3>
 ${k.progress?`<div class="progrow" title="Progress"><span class="prog"><i style="width:${k.progress}%;--pc:${pcolor(k.progress)}"></i></span>${k.progress}%</div>`:''}
-<div class="meta">${labs}${k.due?`<span class="due ${st}">${dueText(k,st)}</span>`:''}${k.desc?`<span class="ic" title="Has notes">${ICON.lines}</span>`:''}${ckCount(k.desc)}${ar?'<span class="atag">Archived</span>':''}<span class="avas">${k.people.map(per).filter(Boolean).map(avaHTML).join('')}</span></div>${REMOTE&&k.act?`<p class="act">${esc(k.actBy)} ${esc(k.act)} · ${ago(k.actAt)}</p>`:''}</article>`}
+<div class="meta">${labs}${k.due?`<span class="due ${st}">${dueText(k,st)}</span>`:''}${k.desc?`<span class="ic" title="Has notes">${ICON.lines}</span>`:''}${ar?'<span class="atag">Archived</span>':''}<span class="avas">${k.people.map(per).filter(Boolean).map(avaHTML).join('')}</span></div>${REMOTE&&k.act?`<p class="act">${esc(k.actBy)} ${esc(k.act)} · ${ago(k.actAt)}</p>`:''}</article>`}
 const menuHTML=c=>`<div class="cmenu" role="menu">
 <button data-act="rename">Rename list</button>
 <button data-act="toggledone">${c.done?'Unmark as done list':'Make this the done list'}</button>
@@ -713,7 +712,7 @@ ${U.isNew?'<h2 class="dh">New note</h2>':''}
 <span class="lbl">Labels</span><div class="chips" data-need="labels">${S.labels.map(l=>{const on=k.labels.includes(l.id);return`<button class="chip${on?' on':''}" style="--c:${esc(l.color)}" data-act="tlab" data-id="${esc(l.id)}" aria-pressed="${on}">${labTxt(l)}</button>`}).join('')}<button class="linkish" data-act="settings">+ Add labels in settings</button></div>
 <span class="lbl">Person in charge</span><div class="chips" data-need="people">${S.people.map(p=>{const on=k.people.includes(p.id);return`<button class="chip${on?' on':''}" style="--c:${esc(p.color)}" data-act="tper" data-id="${esc(p.id)}" aria-pressed="${on}">${avaHTML(p)}${esc(p.name)}</button>`}).join('')}</div>
 <label class="lbl" for="epr">Progress <span id="prv">${k.progress}%</span></label><input id="epr" class="prg" type="range" min="0" max="100" step="5" data-f="progress" value="${k.progress}" style="--p:${k.progress}%;--pc:${pcolor(k.progress)}">
-${U.isNew||U.mdEdit||!k.desc?`<div class="mdh"><label class="lbl" for="eds">Notes</label><div class="mdbar" role="toolbar" aria-label="Formatting">${[['ul','• List'],['ck','☐ Checklist'],['b','<b>B</b>'],['i','<i>I</i>'],['a','Link']].map(([f,t])=>`<button class="btn ghosty sm" data-act="mdfmt" data-k="${f}"${f==='b'?' aria-label="Bold"':f==='i'?' aria-label="Italic"':''}>${t}</button>`).join('')}</div></div>
+${U.isNew||U.mdEdit||!k.desc?`<div class="mdh"><label class="lbl" for="eds">Notes</label><div class="mdbar" role="toolbar" aria-label="Formatting"><button class="btn ghosty sm" data-act="mdfmt" data-k="a">Link</button></div></div>
 <textarea id="eds" data-f="desc" data-need="desc" rows="5" placeholder="Details, links, brain dump…">${esc(k.desc)}</textarea>`
 :`<div class="mdh"><span class="lbl">Notes</span><button class="btn ghosty sm" data-act="mdedit">Edit notes</button></div><div class="md">${md(k.desc)}</div>`}
 <p class="miss" id="miss" role="alert" hidden></p><div class="foot">${U.isNew?'<button class="btn ghosty" data-act="cancelnew">Cancel</button><button class="btn" data-act="pin">Pin it</button>':`${OWNER||!REMOTE||k.by===S.me?'<button class="btn danger" data-act="delcard">'+ICON.trash+'Bin note</button>':'<span></span>'}<button class="btn" data-act="close">Done</button>`}</div></div>`}
@@ -791,30 +790,13 @@ async function showBackup(){if(!REMOTE||!OWNER)return;const{data,error}=await sb
   const b=!error&&data?.[0];if(!b){e.textContent=error?`Couldn't check the backup: ${error.message}`:'No backup recorded yet. The next one runs at 2:30 am.';return}
   const t=Date.parse(b.at),d=new Date(t),late=Date.now()-t>26*36e5;
   e.innerHTML=`${late?'<b class="warnmsg">Late!</b> ':''}Last backup: <b>${DOW[d.getDay()]} ${d.getDate()} ${MONTH[d.getMonth()].slice(0,3)}, ${d.toLocaleTimeString([],{hour:'numeric',minute:'2-digit'})}</b> (${ago(t)})${b.changed?'':', nothing new since the one before'}. It runs every night at 2:30 am into the private pinpin-data repo on GitHub.${late?' Check pinpin-data › Actions on GitHub.':''}`}
-/* notes: plain text with a little markdown (- list, - [ ] checklist, **bold**, _italic_, [text](https://…), bare links),
-   shown formatted; checklist boxes tick right in the note */
-function md(src){const out=[];let list='';
-  const inl=t=>esc(t).replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g,(m,a,u)=>`<a href="${u}" target="_blank" rel="noopener">${a}</a>`)
-    .replace(/(^|[\s(])(https?:\/\/[^\s<]+)/g,(m,p,u)=>`${p}<a href="${u}" target="_blank" rel="noopener">${u}</a>`)
-    .replace(/\*\*(.+?)\*\*/g,'<b>$1</b>').replace(/(^|[^\w])_(.+?)_(?=[^\w]|$)/g,'$1<i>$2</i>');
-  const open=t=>{if(list!==t){if(list)out.push(`</${list==='ol'?'ol':'ul'}>`);if(t)out.push(t==='ol'?'<ol>':`<ul${t==='ck'?' class="ck"':''}>`);list=t}};
-  String(src).split('\n').forEach((l,i)=>{let m;
-    if(m=l.match(/^\s*[-*] \[( |x|X)\] ?(.*)$/)){open('ck');out.push(`<li><label><input type="checkbox" data-mdck="${i}"${m[1]===' '?'':' checked'}> <span>${inl(m[2])}</span></label></li>`)}
-    else if(m=l.match(/^\s*[-*] (.*)$/)){open('ul');out.push(`<li>${inl(m[1])}</li>`)}
-    else if(m=l.match(/^\s*\d+[.)] (.*)$/)){open('ol');out.push(`<li>${inl(m[1])}</li>`)}
-    else{open('');if(l.trim())out.push(`<p>${inl(l)}</p>`)}});
-  open('');return out.join('')}
-const ckCount=d=>{const all=String(d).match(/^\s*[-*] \[( |x|X)\]/gm)||[];if(!all.length)return'';const n=all.filter(x=>/x/i.test(x)).length;return`<span class="ic${n===all.length?' ckdone':''}" title="Checklist">☑${n}/${all.length}</span>`};
-// toolbar: wraps the selection, or starts lines with - / - [ ]
-function mdFmt(f){const t=$('#eds',dlg);if(!t)return;const a=t.selectionStart,z=t.selectionEnd,v=t.value,sel=v.slice(a,z);let ins,sa,sz;
-  if(f==='ul'||f==='ck'){const pre=f==='ul'?'- ':'- [ ] ',ls=v.lastIndexOf('\n',a-1)+1,blk=v.slice(ls,z)||'';
-    ins=blk.split('\n').map(l=>l.replace(/^\s*[-*] (\[[ xX]\] )?/,'')).map(l=>pre+l).join('\n');t.setRangeText(ins,ls,z,'end');}
-  else{const w={b:['**','**','bold'],i:['_','_','italic'],a:['[',`](${/^https?:\/\//.test(sel)?sel:'https://'})`,'link text']}[f];
-    const inner=f==='a'&&/^https?:\/\//.test(sel)?'link':sel||w[2];t.setRangeText(w[0]+inner+w[1],a,z,'end');
-    sa=a+w[0].length;sz=sa+inner.length;if(f==='a'&&!/^https?:\/\//.test(sel)&&sel){sa=a+w[0].length+inner.length+2;sz=sa+8}t.setSelectionRange(sa,sz)}
-  t.focus();t.dispatchEvent(new Event('input',{bubbles:true}))}
-document.addEventListener('change',e=>{const t=e.target;if(t.dataset?.mdck==null||!S.cards[U.ed])return;const k=S.cards[U.ed],L=k.desc.split('\n'),i=+t.dataset.mdck;
-  L[i]=L[i].replace(/\[( |x|X)\]/,t.checked?'[x]':'[ ]');k.desc=L.join('\n');touch(k);save();laterView()});
+/* notes: plain text; [text](https://…) and bare https:// links become clickable */
+const md=src=>esc(src).replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g,(m,a,u)=>`<a href="${u}" target="_blank" rel="noopener">${a}</a>`)
+  .replace(/(^|[\s(])(https?:\/\/[^\s<]+)/g,(m,p,u)=>`${p}<a href="${u}" target="_blank" rel="noopener">${u}</a>`);
+// Link button: wraps the selection as [text](https://…), or a pasted URL as [link](url)
+function mdFmt(){const t=$('#eds',dlg);if(!t)return;const a=t.selectionStart,z=t.selectionEnd,sel=t.value.slice(a,z),url=/^https?:\/\//.test(sel);
+  const txt=url?'link':sel||'link text';t.setRangeText(`[${txt}](${url?sel:'https://'})`,a,z,'end');
+  const s0=url||!sel?a+1:a+txt.length+3,s1=url||!sel?s0+txt.length:s0+8;t.setSelectionRange(s0,s1);t.focus();t.dispatchEvent(new Event('input',{bubbles:true}))}
 const labTxt=l=>(l.icon?esc(l.icon)+' ':'')+esc(l.name);
 const iconSel=(cur,attr)=>`<select class="lic" ${attr} aria-label="Label icon">${LICONS.map(i=>`<option value="${i}"${i===(cur||'')?' selected':''}>${i||'No icon'}</option>`).join('')}</select>`;
 const armed=(b,txt)=>{if(b.dataset.armed)return true;b.dataset.armed=1;b.textContent=txt;return false};
@@ -855,7 +837,7 @@ document.addEventListener('click',e=>{
     case'pin':if(!k.title.trim()){toast('Give it a title first.');$('#et').focus();break}
       if(needs(k).length&&!b.dataset.armed){U.tried=true;updNeed();armed(b,'Pin anyway');$('.foot',dlg).scrollIntoView({block:'nearest'});break}U.isNew=false;U.justPinned=k.id;save();dlg.close();break;
     case'mdedit':U.mdEdit=true;rerender(dlg,edHTML);$('#eds',dlg).focus();break;
-    case'mdfmt':mdFmt(b.dataset.k);break;
+    case'mdfmt':mdFmt();break;
     case'cancelnew':U.isNew=false;colOf(k.id).cards=colOf(k.id).cards.filter(x=>x!==k.id);delete S.cards[k.id];U.ed=null;dlg.close();break;
     case'report':{const txt=report();if(!txt){toast('Nothing to copy: no notes shown.');break}
       const show=()=>{setD.innerHTML=`<button class="btn ghosty x" data-act="close" aria-label="Close">X</button><div class="dlgin"><h2 class="dh">Copy this update</h2><p class="hint">Copying is blocked here. Select the text and copy it yourself.</p><textarea rows="14" readonly aria-label="Update text">${esc(txt)}</textarea></div>`;setD.showModal();$('textarea',setD).select()};

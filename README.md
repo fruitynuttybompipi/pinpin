@@ -2,7 +2,7 @@
 
 A pixel-art corkboard kanban board for the DC team. Tasks are sticky notes held up with pixel push pins.
 
-- Lists (Ideas, To do, Doing, Review, Done by default) you drag notes between (on a phone: hold a note, then drag), with due dates, labels (with an optional emoji), person in charge, progress and formatted notes (lists, checklists, bold, italic, links)
+- Lists (Ideas, To do, Doing, Review, Done by default) you drag notes between (on a phone: hold a note, then drag), with due dates, labels (with an optional emoji), person in charge, progress and formatted notes (with clickable links)
 - Late, due-soon (3 days) and Urgent notes get rings, badges and a little shake
 - Calendar view with leave and Selangor public holidays
 - On leave tab: AL / MC, half days, working-day counts, reminders the working day before
