@@ -138,7 +138,7 @@ input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color])
 .note h3{margin:0 0 8px;font:700 16.5px/1.3 var(--read);overflow-wrap:anywhere}
 .meta{display:flex;flex-wrap:wrap;align-items:center;gap:6px;font-size:14px}
 .lab,.due{padding:1px 7px;border:2px solid var(--line);white-space:nowrap}
-.lab{background:var(--c)}.due{background:rgba(255,255,255,.6)}
+.lab{background:var(--c)}.lab.brand,.chip.brand{font-weight:700;text-transform:uppercase;letter-spacing:.5px}.due{background:rgba(255,255,255,.6)}
 .mdh{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}.mdbar{display:flex;gap:6px;flex-wrap:wrap}.mdbar .btn{min-width:40px}
 .md{padding:10px 12px;background:rgba(255,255,255,.55);border:2px dashed rgba(0,0,0,.25);overflow-wrap:anywhere}.md p{margin:0 0 6px}.md ul,.md ol{margin:0 0 6px;padding-left:22px}
 .md ul.ck{list-style:none;padding-left:0}.md ul.ck label{display:flex;gap:8px;align-items:flex-start;cursor:pointer}.md ul.ck input{width:18px;height:18px;margin-top:2px;flex:none;accent-color:#2f9e44}
@@ -381,6 +381,8 @@ const ICON={
 /* ---------- data ---------- */
 const KEY='pinpin.v1';
 // shortcut: board lives in this browser only (localStorage); swap load/save for Supabase when the team joins.
+const BRANDS=[['DINYAN','#ffa94d'],['Musang Maju','#69db7c'],['Amway','#74c0fc'],['Gold In','#ffd43b'],['Internal','#ced4da']];
+const newBrands=()=>BRANDS.map(([name,color])=>({id:uid(),name,color}));
 function seed(){
   const me=uid(),L=[['Social','#f783ac'],['Design','#4dabf7'],['Urgent','#ff6b6b'],['Admin','#ffd43b']].map(([name,color])=>({id:uid(),name,color}));
   const c=(title,o={})=>({id:uid(),title,desc:'',due:'',progress:0,color:NOTE[0],labels:[],people:[],comments:[],made:Date.now(),...o});
@@ -393,7 +395,7 @@ function seed(){
     c('Renew the domain names',{color:NOTE[2],due:plus(9),labels:[L[3].id]}),
     c('Set up the PINPIN board',{color:NOTE[2],progress:100,labels:[L[3].id],people:[me]})
   ],id=k.map(x=>x.id),col=(name,cards,o={})=>({id:uid(),name,cards,done:false,limit:0,...o});
-  return {v:1,sample:true,leave:[],me,people:[{id:me,name:'Me',color:PAL[4]}],labels:L,cards:Object.fromEntries(k.map(x=>[x.id,x])),
+  return {v:1,sample:true,leave:[],me,people:[{id:me,name:'Me',color:PAL[4]}],labels:L,brands:newBrands(),cards:Object.fromEntries(k.map(x=>[x.id,x])),
     cols:[col('Ideas',[id[0],id[1]]),col('To do',[id[2],id[3],id[5]]),col('Doing',[id[4]],{limit:3}),col('Review',[]),col('Done',[id[6]],{done:true})]};
 }
 const valid=s=>!!(s&&Array.isArray(s.cols)&&s.cols.every(c=>c&&c.id&&Array.isArray(c.cards))&&s.cards&&typeof s.cards==='object'&&Array.isArray(s.labels)&&Array.isArray(s.people));
@@ -401,6 +403,8 @@ function normalize(s){
   for(const k of Object.values(s.cards)){k.title=String(k.title??'Untitled');k.desc=String(k.desc??'');k.due=/^\d{4}-\d\d-\d\d$/.test(k.due)?k.due:'';k.color=NOTE.includes(k.color)?k.color:NOTE[0];k.progress=Math.min(100,Math.max(0,Math.round(+k.progress||0)));
     for(const f of ['labels','people','comments'])if(!Array.isArray(k[f]))k[f]=[]}
   for(const l of s.labels)l.icon=LICONS.includes(l.icon)?l.icon:'';
+  if(!Array.isArray(s.brands))s.brands=newBrands();// boards from before brands get the defaults
+  for(const k of Object.values(s.cards))if(!s.brands.some(b=>b.id===k.brand))k.brand='';
   const seen=new Set();
   for(const c of s.cols){c.name=String(c.name??'List');c.limit=Math.max(0,+c.limit||0);c.done=!!c.done;c.cards=c.cards.filter(id=>s.cards[id]&&!seen.has(id)&&seen.add(id))}
   if(!s.people.length)s.people.push({id:uid(),name:'Me',color:PAL[4]});
@@ -410,7 +414,7 @@ function normalize(s){
   return s;
 }
 let S;try{S=JSON.parse(localStorage.getItem(KEY))}catch(e){}
-if(REMOTE){S={v:1,sample:false,leave:[],me:null,people:[],labels:[],cards:{},cols:[]}}
+if(REMOTE){S={v:1,sample:false,leave:[],me:null,people:[],labels:[],brands:[],cards:{},cols:[]}}
 else S=valid(S)?normalize(S):seed();
 let tSave;
 function save(){if(REMOTE){if(base){dirty=true;clearTimeout(tSync);tSync=setTimeout(sync,400)}return}
@@ -423,7 +427,7 @@ U.calM.setDate(1);
 
 /* ---------- helpers ---------- */
 const colOf=id=>S.cols.find(c=>c.cards.includes(id));
-const lab=id=>S.labels.find(l=>l.id===id),per=id=>S.people.find(p=>p.id===id);
+const lab=id=>S.labels.find(l=>l.id===id),per=id=>S.people.find(p=>p.id===id),brand=id=>S.brands.find(b=>b.id===id);
 const initials=n=>(String(n).trim().split(/\s+/).map(w=>w[0]).join('').slice(0,2)||'?').toUpperCase();
 const avaHTML=p=>`<span class="ava${p.avatar&&window.PixelAvatar?.parse(p.avatar)?' pix':''}" style="--c:${esc(p.color)}" title="${esc(p.name)}">${p.avatar&&window.PixelAvatar?.parse(p.avatar)?PixelAvatar.svg(p.avatar):esc(initials(p.name))}</span>`;
 const fmt=s=>{const d=pd(s);return `${MON[d.getMonth()]} ${d.getDate()}`};
@@ -462,7 +466,7 @@ const board=$('#board');
 function noteHTML(k,col){
   const st=dueState(k,col.done),r=((hash(k.id)%7)-3)*.6,h=hot(k,col);
   const als=(h.includes('late')?'<span class="al late" title="Overdue">!</span>':'')+(h.includes('soon')?`<span class="al soon" title="Due soon">${ICON.clock}</span>`:'')+(h.includes('urgent')?`<span class="al urg" title="Urgent">${ICON.fire}</span>`:'');
-  const labs=k.labels.map(lab).filter(Boolean).map(l=>`<span class="lab" style="--c:${esc(l.color)}">${labTxt(l)}</span>`).join('');
+  const br=brand(k.brand),labs=(br?`<span class="lab brand" style="--c:${esc(br.color)}">${esc(br.name)}</span>`:'')+k.labels.map(lab).filter(Boolean).map(l=>`<span class="lab" style="--c:${esc(l.color)}">${labTxt(l)}</span>`).join('');
   const ar=isArch(k);
   return `<article class="note${col.done?' isdone':''}${ar?' arch':''}${match(k)?'':' hide'}${h.map(x=>' '+x).join('')}" tabindex="0" data-id="${esc(k.id)}" style="--nc:${esc(k.color)};--r:${r}deg" aria-label="${esc(k.title)}">
 <span class="pin">${pinSvg(k.id)}</span>${als?`<span class="als">${als}</span>`:''}<h3>${esc(k.title)}</h3>
@@ -705,6 +709,7 @@ ${U.isNew?'<h2 class="dh">New note</h2>':''}
 <label class="lbl" for="et">Title</label><input id="et" class="ttl" data-f="title" data-need="title" placeholder="What needs doing?" value="${esc(k.title)}">${REMOTE&&k.act&&!U.isNew?`<p class="actl">${esc(k.actBy)} ${esc(k.act)} · ${ago(k.actAt)}</p>`:''}
 <div class="row"><div><label class="lbl" for="ec">List</label><select id="ec" data-f="col">${S.cols.map(c=>`<option value="${esc(c.id)}"${c===col?' selected':''}>${esc(c.name)}</option>`).join('')}</select></div>
 <div><label class="lbl" for="edue">Due</label><input id="edue" type="date" data-f="due" data-need="due" value="${esc(k.due)}"></div>${k.due?'<button class="btn ghosty" data-act="nodue">Clear date</button>':''}</div>
+<span class="lbl">Brand</span><div class="chips">${S.brands.map(b=>{const on=k.brand===b.id;return`<button class="chip brand${on?' on':''}" style="--c:${esc(b.color)}" data-act="tbrand" data-id="${esc(b.id)}" aria-pressed="${on}">${esc(b.name)}</button>`}).join('')}</div>
 <span class="lbl">Labels</span><div class="chips" data-need="labels">${S.labels.map(l=>{const on=k.labels.includes(l.id);return`<button class="chip${on?' on':''}" style="--c:${esc(l.color)}" data-act="tlab" data-id="${esc(l.id)}" aria-pressed="${on}">${labTxt(l)}</button>`}).join('')}<button class="linkish" data-act="settings">+ Add labels in settings</button></div>
 <span class="lbl">Person in charge</span><div class="chips" data-need="people">${S.people.map(p=>{const on=k.people.includes(p.id);return`<button class="chip${on?' on':''}" style="--c:${esc(p.color)}" data-act="tper" data-id="${esc(p.id)}" aria-pressed="${on}">${avaHTML(p)}${esc(p.name)}</button>`}).join('')}</div>
 <label class="lbl" for="epr">Progress <span id="prv">${k.progress}%</span></label><input id="epr" class="prg" type="range" min="0" max="100" step="5" data-f="progress" value="${k.progress}" style="--p:${k.progress}%;--pc:${pcolor(k.progress)}">
@@ -735,6 +740,8 @@ ${REMOTE?`<p class="hint">Signed in as ${esc(WHO.email||'')}${OWNER?' (owner)':'
 <span class="lbl">People</span>${!OWNER?S.people.map(p=>`<div class="srow">${avaHTML(p)}<span>${esc(p.name)}</span></div>`).join(''):S.people.map(p=>`<div class="srow">${avaHTML(p)}<input data-pn="${esc(p.id)}" value="${esc(p.name)}" aria-label="Name">${REMOTE?`<input data-pe="${esc(p.id)}" type="email" value="${esc(p.email||'')}" aria-label="Company email">`:`<label class="me"><input type="radio" name="me" value="${esc(p.id)}"${p.id===S.me?' checked':''}>me</label>`}${p.id===S.me?'':`<button class="btn ghosty sm" data-act="delper" data-id="${esc(p.id)}" aria-label="Remove ${esc(p.name)}">X</button>`}</div>`).join('')}
 ${OWNER?`<form class="sadd${REMOTE?' two':''}" data-kind="per"><input placeholder="Add a person" aria-label="New person name">${REMOTE?`<input type="email" class="pe" placeholder="name@${esc(CFG.emailDomain||'company.com')}" aria-label="Their company email">`:''}<button class="btn">Add</button></form>`:''}
 ${REMOTE&&OWNER?'<p class="hint">Only people listed here can sign in, with their company Google account.</p>':''}
+<span class="lbl">Brands</span>${S.brands.map(b=>OWNER?`<div class="srow"><button class="sw" style="background:${esc(b.color)}" data-act="bcolor" data-id="${esc(b.id)}" aria-label="Change colour of ${esc(b.name)}"></button><input data-bn="${esc(b.id)}" value="${esc(b.name)}" aria-label="Brand name"><button class="btn ghosty sm" data-act="delbrand" data-id="${esc(b.id)}" aria-label="Delete brand ${esc(b.name)}">X</button></div>`:`<div class="srow"><span class="sw" style="background:${esc(b.color)}"></span><span>${esc(b.name)}</span></div>`).join('')}
+${OWNER?'<form class="sadd" data-kind="brand"><input placeholder="Add a brand" aria-label="New brand name"><button class="btn">Add</button></form><p class="hint">Tap a colour square to change it.</p>':''}
 <span class="lbl">Labels</span>${S.labels.map(l=>OWNER?`<div class="srow"><button class="sw" style="background:${esc(l.color)}" data-act="lcolor" data-id="${esc(l.id)}" aria-label="Change colour of ${esc(l.name)}"></button>${iconSel(l.icon,`data-li="${esc(l.id)}"`)}<input data-ln="${esc(l.id)}" value="${esc(l.name)}" aria-label="Label name"><button class="btn ghosty sm" data-act="dellab" data-id="${esc(l.id)}" aria-label="Delete label ${esc(l.name)}">X</button></div>`:`<div class="srow"><span class="sw" style="background:${esc(l.color)}"></span><span>${labTxt(l)}</span></div>`).join('')}
 <form class="sadd" data-kind="lab">${iconSel('','')}<input placeholder="Add a label" aria-label="New label name"><button class="btn">Add</button></form>
 <span class="lbl">Board pets</span><label class="me"><input type="checkbox" id="petsOn"${petsOn()?' checked':''}> Let Oreo the cat and Kaya the corgi visit this board</label>${calmPets()?'<p class="hint">Reduce Motion is on for this device, so pets only come when you call them.</p>':''}<div class="row"><button class="btn" data-act="callpet">Call a pet</button></div>
@@ -864,10 +871,13 @@ document.addEventListener('click',e=>{
     case'close':b.closest('dialog').close();break;
     case'ncolor':k.color=b.dataset.c;touch(k);save();rerender(dlg,edHTML);laterView();break;
     case'nodue':k.due='';touch(k);save();rerender(dlg,edHTML);laterView();break;
+    case'tbrand':k.brand=k.brand===id?'':id;touch(k);save();rerender(dlg,edHTML);laterView();break;
     case'tlab':k.labels=tog(k.labels,id);touch(k);save();rerender(dlg,edHTML);laterView();break;
     case'tper':k.people=tog(k.people,id);touch(k);save();rerender(dlg,edHTML);laterView();break;
     case'delcard':if(!armed(b,'Sure? Click again'))break;colOf(k.id).cards=colOf(k.id).cards.filter(x=>x!==k.id);delete S.cards[k.id];U.ed=null;save();dlg.close();break;
     case'delper':S.people=S.people.filter(p=>p.id!==id);Object.values(S.cards).forEach(c=>c.people=c.people.filter(x=>x!==id));U.fp.delete(id);save();rerender(setD,setHTML);break;
+    case'delbrand':S.brands=S.brands.filter(b=>b.id!==id);Object.values(S.cards).forEach(c=>{if(c.brand===id)c.brand=''});save();rerender(setD,setHTML);break;
+    case'bcolor':{const b=brand(id);b.color=PAL[(PAL.indexOf(b.color)+1)%PAL.length];save();rerender(setD,setHTML);renderView();break}
     case'dellab':S.labels=S.labels.filter(l=>l.id!==id);Object.values(S.cards).forEach(c=>c.labels=c.labels.filter(x=>x!==id));U.fl.delete(id);save();rerender(setD,setHTML);break;
     case'lcolor':{const l=lab(id);l.color=PAL[(PAL.indexOf(l.color)+1)%PAL.length];save();rerender(setD,setHTML);break}
     case'copy':{const j=JSON.stringify(S),fall=()=>{$('#rt').value=j;$('#rt').select();toast('Copying is blocked here. The backup is in the box below: copy it yourself.')};
@@ -899,6 +909,7 @@ document.addEventListener('input',e=>{
   if(t.dataset.pn){per(t.dataset.pn).name=t.value;save();return}
   if(t.dataset.pe){per(t.dataset.pe).email=t.value.trim().toLowerCase();save();return}
   if(t.dataset.ln){lab(t.dataset.ln).name=t.value;save()}
+  if(t.dataset.bn){brand(t.dataset.bn).name=t.value;save()}
   if(t.dataset.li){lab(t.dataset.li).icon=t.value;save();renderView()}
 });
 document.addEventListener('change',e=>{
@@ -918,7 +929,7 @@ document.addEventListener('submit',e=>{
     S.leave.push({id:uid(),person:F.person,type:F.type,half:F.half,from:F.from,to:F.half?F.from:F.to,reason:F.reason.trim(),made:Date.now(),by:S.me});
     toast(`Leave added: ${pname(F.person)}, ${F.type}, ${dtxt(n)}.`);U.lf={...F,from:'',to:'',reason:''};save();render();return}
   const v=(f.querySelector('textarea,input')?.value||'').trim();if(!v)return;
-  if(f.classList.contains('sadd')){const kind=f.dataset.kind,arr=kind==='per'?S.people:S.labels,em=($('.pe',f)?.value||'').trim().toLowerCase();
+  if(f.classList.contains('sadd')){const kind=f.dataset.kind,arr=kind==='per'?S.people:kind==='brand'?S.brands:S.labels,em=($('.pe',f)?.value||'').trim().toLowerCase();
     if(REMOTE&&kind==='per'&&!(em.endsWith('@'+(CFG.emailDomain||''))&&em.indexOf('@')>0)){toast(`Add their @${CFG.emailDomain} email too.`);return}
     arr.push({id:uid(),name:v,color:PAL[(arr.length*3)%PAL.length],...(kind==='per'&&REMOTE?{email:em}:{}),...(kind==='lab'?{icon:$('.lic',f).value}:{})});save();rerender(setD,setHTML);$(`.sadd[data-kind=${kind}] input`,setD).focus()}
 });
@@ -986,13 +997,14 @@ function celebrate(el){
 }
 
 /* ---------- team mode: Supabase sync ---------- */
-const TBL={members:'pp_members',labels:'pp_labels',lists:'pp_lists',cards:'pp_cards',leave:'pp_leave',comments:'pp_comments'};
+const TBL={members:'pp_members',labels:'pp_labels',lists:'pp_lists',cards:'pp_cards',leave:'pp_leave',comments:'pp_comments',brands:'pp_brands'};
 // the board as database rows; sync() sends only rows that changed since the last load
 function rows(){return{
   members:S.people.map(p=>({id:p.id,name:p.name,email:p.email||'',color:p.color,is_owner:!!p.owner})),
   labels:S.labels.map(l=>({id:l.id,name:l.name,color:l.color,icon:l.icon||''})),
+  brands:S.brands.map(b=>({id:b.id,name:b.name,color:b.color})),
   lists:S.cols.map((c,i)=>({id:c.id,name:c.name,pos:i,is_done:c.done,wip_limit:c.limit})),
-  cards:S.cols.flatMap(c=>c.cards.map(id=>S.cards[id]).filter(Boolean).map(k=>({id:k.id,list_id:c.id,pos:k.pos??0,title:k.title,descr:k.desc,due:k.due||null,progress:k.progress,color:k.color,labels:k.labels,people:k.people}))),
+  cards:S.cols.flatMap(c=>c.cards.map(id=>S.cards[id]).filter(Boolean).map(k=>({id:k.id,list_id:c.id,pos:k.pos??0,title:k.title,descr:k.desc,due:k.due||null,progress:k.progress,color:k.color,labels:k.labels,people:k.people,brand:k.brand||null}))),
   leave:S.leave.map(l=>({id:l.id,member:l.person,type:l.type,half:l.half||'',date_from:l.from,date_to:l.to,reason:l.reason||''})),
   comments:Object.values(S.cards).flatMap(k=>k.comments.map(c=>({id:c.id,card_id:k.id,body:c.text})))}}
 let tSync,syncing=false,dirty=false,pullWanted=false,tPull;
@@ -1005,9 +1017,9 @@ async function sync(){
       return{up:now[t].filter(r=>old.get(r.id)!==JSON.stringify(r)),del:[...old.keys()].filter(id=>!ids.has(id))}};
     const d={},run=async q=>{const{error}=await q;if(error)throw error};
     for(const t in TBL)d[t]=diff(t);
-    for(const t of ['members','labels','lists','cards','leave'])if(d[t].up.length)await run(sb.from(TBL[t]).upsert(d[t].up));
+    for(const t of ['members','labels','brands','lists','cards','leave'])if(d[t].up.length)await run(sb.from(TBL[t]).upsert(d[t].up));
     if(d.comments.up.length)await run(sb.from(TBL.comments).insert(d.comments.up));
-    for(const t of ['leave','cards','lists','labels','members'])if(d[t].del.length)await run(sb.from(TBL[t]).delete().in('id',d[t].del));
+    for(const t of ['leave','cards','lists','labels','brands','members'])if(d[t].del.length)await run(sb.from(TBL[t]).delete().in('id',d[t].del));
     base=now;
   }catch(e){failed=true;toast(friendly(e))}
   syncing=false;
@@ -1019,10 +1031,11 @@ async function pull(){
   const res=await Promise.all(Object.values(TBL).map(t=>sb.from(t).select('*')));
   const bad=res.find(r=>r.error);if(bad){gate(`Couldn't load the board: ${bad.error.message}`,false,true);return false}
   if(dirty||syncing){pullWanted=true;return true}// local edits still on their way: load again after
-  const[m,lb,l,c,lv,cm]=res.map(r=>r.data),ts=x=>x?Date.parse(x):null;
+  const[m,lb,l,c,lv,cm,br]=res.map(r=>r.data),ts=x=>x?Date.parse(x):null;
   S.people=m.sort((a,b)=>a.created_at.localeCompare(b.created_at)).map(x=>({id:x.id,name:x.name,email:x.email,color:x.color,owner:x.is_owner,avatar:x.avatar||''}));
   S.labels=lb.map(x=>({id:x.id,name:x.name,color:x.color,icon:x.icon||''}));
-  S.cards=Object.fromEntries(c.map(x=>[x.id,{id:x.id,title:x.title,desc:x.descr,due:x.due||'',progress:x.progress,color:x.color,labels:x.labels||[],people:x.people||[],comments:[],
+  S.brands=br.sort((a,b)=>a.created_at.localeCompare(b.created_at)).map(x=>({id:x.id,name:x.name,color:x.color}));
+  S.cards=Object.fromEntries(c.map(x=>[x.id,{id:x.id,title:x.title,desc:x.descr,due:x.due||'',progress:x.progress,color:x.color,labels:x.labels||[],people:x.people||[],brand:x.brand||'',comments:[],
     made:ts(x.created_at),by:x.created_by,pos:x.pos,doneAt:ts(x.done_at),archived:x.archived,act:x.act,actBy:x.act_by,actAt:ts(x.act_at)}]));
   for(const x of cm.sort((a,b)=>a.created_at.localeCompare(b.created_at)))S.cards[x.card_id]?.comments.push({id:x.id,by:x.author,name:x.author_name,text:x.body,at:ts(x.created_at)});
   const order=c.slice().sort((a,b)=>a.pos-b.pos||a.created_at.localeCompare(b.created_at));
@@ -1035,8 +1048,9 @@ async function pull(){
 function importBackup(s){s=normalize(s);const nm=x=>String(x).trim().toLowerCase(),find=(arr,n)=>arr.find(x=>nm(x.name)===nm(n));
   const pmap={};for(const p of s.people){const m=find(S.people,p.name)||(p.id===s.me?per(S.me):null);if(m)pmap[p.id]=m.id}
   const lmap={};for(const l of s.labels){let m=find(S.labels,l.name);if(!m){m={id:uid(),name:l.name,color:l.color,icon:LICONS.includes(l.icon)?l.icon:''};S.labels.push(m)}lmap[l.id]=m.id}
+  const bmap={};for(const b of s.brands||[]){let m=find(S.brands,b.name);if(!m){m={id:uid(),name:b.name,color:b.color};S.brands.push(m)}bmap[b.id]=m.id}
   let n=0;for(const c of s.cols){let col=find(S.cols,c.name);if(!col){col={id:uid(),name:c.name,cards:[],done:c.done,limit:c.limit};S.cols.push(col)}
-    for(const id of c.cards){const k=s.cards[id];if(!k)continue;const nk={...k,id:uid(),labels:k.labels.map(x=>lmap[x]).filter(Boolean),people:k.people.map(x=>pmap[x]).filter(Boolean),comments:k.comments.map(x=>({...x,id:uid()}))};
+    for(const id of c.cards){const k=s.cards[id];if(!k)continue;const nk={...k,id:uid(),brand:bmap[k.brand]||'',labels:k.labels.map(x=>lmap[x]).filter(Boolean),people:k.people.map(x=>pmap[x]).filter(Boolean),comments:k.comments.map(x=>({...x,id:uid()}))};
       S.cards[nk.id]=nk;col.cards.push(nk.id);setPos(col,nk.id);n++}}
   for(const l of s.leave||[])if(pmap[l.person])S.leave.push({...l,id:uid(),person:pmap[l.person]});
   save();render();return n}

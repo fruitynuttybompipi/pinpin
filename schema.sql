@@ -49,6 +49,14 @@ create table if not exists public.pp_labels (
 );
 alter table public.pp_labels add column if not exists icon text not null default '' check (length(icon) <= 16);
 
+-- brands: one per note, managed by the owner
+create table if not exists public.pp_brands (
+  id uuid primary key default gen_random_uuid(),
+  name text not null check (length(trim(name)) > 0),
+  color text not null default '#ced4da',
+  created_at timestamptz not null default now()
+);
+
 create table if not exists public.pp_cards (
   id uuid primary key default gen_random_uuid(),
   list_id uuid not null references public.pp_lists(id) on delete cascade,
@@ -66,6 +74,7 @@ create table if not exists public.pp_cards (
   done_at timestamptz,                              -- when it reached a done list
   act text, act_by text, act_at timestamptz         -- latest activity line
 );
+alter table public.pp_cards add column if not exists brand uuid references public.pp_brands (id) on delete set null;
 alter table public.pp_cards add column if not exists archived boolean not null default false;  -- hidden unless Filter > Archived
 create index if not exists pp_cards_list_idx on public.pp_cards(list_id);
 create index if not exists pp_cards_people_idx on public.pp_cards using gin(people);
@@ -207,6 +216,7 @@ create trigger pp_leave_stamp before insert or update on public.pp_leave
 alter table public.pp_members enable row level security;
 alter table public.pp_lists enable row level security;
 alter table public.pp_labels enable row level security;
+alter table public.pp_brands enable row level security;
 alter table public.pp_cards enable row level security;
 alter table public.pp_comments enable row level security;
 alter table public.pp_leave enable row level security;
@@ -229,6 +239,10 @@ create policy "read" on public.pp_labels for select to authenticated using (publ
 create policy "add" on public.pp_labels for insert to authenticated with check (public.pp_me() is not null);
 create policy "owner edits" on public.pp_labels for update to authenticated using (public.pp_is_owner()) with check (public.pp_is_owner());
 create policy "owner deletes" on public.pp_labels for delete to authenticated using (public.pp_is_owner());
+create policy "read" on public.pp_brands for select to authenticated using (public.pp_me() is not null);
+create policy "owner adds" on public.pp_brands for insert to authenticated with check (public.pp_is_owner());
+create policy "owner edits" on public.pp_brands for update to authenticated using (public.pp_is_owner()) with check (public.pp_is_owner());
+create policy "owner deletes" on public.pp_brands for delete to authenticated using (public.pp_is_owner());
 
 create policy "read" on public.pp_cards for select to authenticated
   using (public.pp_is_owner() or public.pp_me() = any(people) or (created_by is not null and created_by = public.pp_me()));
@@ -251,11 +265,11 @@ create policy "edit" on public.pp_leave for update to authenticated
   using (public.pp_is_owner() or member = public.pp_me()) with check (public.pp_is_owner() or member = public.pp_me());
 create policy "delete" on public.pp_leave for delete to authenticated using (public.pp_is_owner() or member = public.pp_me());
 
-revoke all on public.pp_members, public.pp_lists, public.pp_labels, public.pp_cards, public.pp_comments, public.pp_leave from anon;
+revoke all on public.pp_brands, public.pp_members, public.pp_lists, public.pp_labels, public.pp_cards, public.pp_comments, public.pp_leave from anon;
 grant usage on schema public to authenticated;
-grant select, insert, update, delete on public.pp_members, public.pp_lists, public.pp_labels, public.pp_cards, public.pp_comments, public.pp_leave to authenticated;
+grant select, insert, update, delete on public.pp_brands, public.pp_members, public.pp_lists, public.pp_labels, public.pp_cards, public.pp_comments, public.pp_leave to authenticated;
 -- the daily GitHub backup (pinpin-data repo) reads every table with the Supabase secret key
-grant select on public.pp_members, public.pp_lists, public.pp_labels, public.pp_cards, public.pp_comments, public.pp_leave to service_role;
+grant select on public.pp_brands, public.pp_members, public.pp_lists, public.pp_labels, public.pp_cards, public.pp_comments, public.pp_leave to service_role;
 revoke execute on function public.pp_me(), public.pp_is_owner(), public.pp_whoami(), public.pp_set_avatar(text) from public, anon;
 grant execute on function public.pp_email(), public.pp_me(), public.pp_is_owner(), public.pp_whoami(), public.pp_set_avatar(text) to authenticated;
 
@@ -276,7 +290,7 @@ grant select, insert, update on public.pp_backup to service_role;
 -- ---------- Live updates ----------
 do $$ declare t text; begin
   if exists (select 1 from pg_publication where pubname = 'supabase_realtime') then
-    foreach t in array array['pp_members','pp_lists','pp_labels','pp_cards','pp_comments','pp_leave'] loop
+    foreach t in array array['pp_members','pp_lists','pp_labels','pp_brands','pp_cards','pp_comments','pp_leave'] loop
       if not exists (select 1 from pg_publication_tables where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = t) then
         execute format('alter publication supabase_realtime add table public.%I', t);
       end if;
@@ -297,3 +311,6 @@ end $$;
 insert into public.pp_lists (name, pos, is_done)
   select * from (values ('Ideas', -1::double precision, false), ('To do', 0, false), ('Doing', 1, false), ('Review', 1.5, false), ('Done', 2, true)) v
   where not exists (select 1 from public.pp_lists);
+insert into public.pp_brands (name, color, created_at)
+  select name, color, now() + make_interval(secs => n) from (values ('DINYAN', '#ffa94d', 1), ('Musang Maju', '#69db7c', 2), ('Amway', '#74c0fc', 3), ('Gold In', '#ffd43b', 4), ('Internal', '#ced4da', 5)) v(name, color, n)
+  where not exists (select 1 from public.pp_brands);

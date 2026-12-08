@@ -62,6 +62,8 @@ with sync_playwright() as p:
     pg.locator('#set .sadd[data-kind=lab] input').fill("Brand A"); pg.locator('#set .sadd[data-kind=lab] button').click()
     pg.locator("#set [data-act=close]").first.click(); pg.wait_for_timeout(200)
     pg.locator("#dlg .chip", has_text="Brand A").click()
+    assert pg.locator("#dlg [data-act=tbrand]").all_inner_texts() == ["DINYAN", "MUSANG MAJU", "AMWAY", "GOLD IN", "INTERNAL"], pg.locator("#dlg [data-act=tbrand]").all_inner_texts()
+    pg.locator("#dlg [data-act=tbrand]", has_text="Amway").click()
     assert pg.locator("#dlg .cform").count() == 0, "no comments section"
     # notes: toolbar makes a checklist, bold and a link; shown formatted, boxes tick in place
     pg.locator("#eds").fill("Shot list")
@@ -90,6 +92,7 @@ with sync_playwright() as p:
     pg.locator("#dlg [data-act=close]").last.click()
     n = pg.locator(".note", has_text="Test note")
     pg.wait_for_timeout(300)
+    assert n.locator(".lab.brand").inner_text().upper() == "AMWAY", "brand on the note"
     assert "1/2" in n.locator(".meta").inner_text() and "⭐ Brand A" in n.locator(".meta").inner_text(), n.locator(".meta").inner_text()
     pg.wait_for_timeout(300)  # dialog close event re-renders async
     assert n.locator(".lab", has_text="Brand A").count() == 1, "label shown"

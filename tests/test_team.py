@@ -9,7 +9,8 @@ L = ["00000000-0000-4000-8000-0000000000%02d" % i for i in (1, 2, 3)]
 db = {"pp_members": [{"id": O, "name": "CC", "email": "cc@dcstudio.my", "color": "#4dabf7", "is_owner": True, "created_at": "2026-01-01T00:00:00Z"}],
       "pp_labels": [], "pp_lists": [{"id": L[0], "name": "To do", "pos": 0, "is_done": False, "wip_limit": 0},
       {"id": L[1], "name": "Doing", "pos": 1, "is_done": False, "wip_limit": 0}, {"id": L[2], "name": "Done", "pos": 2, "is_done": True, "wip_limit": 0}],
-      "pp_cards": [], "pp_leave": [], "pp_comments": [], "pp_backup": [{"at": "2026-12-07T18:30:05Z", "changed": True}]}
+      "pp_cards": [], "pp_leave": [], "pp_comments": [], "pp_backup": [{"at": "2026-12-07T18:30:05Z", "changed": True}],
+      "pp_brands": [{"id": "b0000000-0000-0000-0000-000000000001", "name": "DINYAN", "color": "#ffa94d", "created_at": "2026-01-01T00:00:00Z"}]}
 errors = []
 
 def page(p, who):
@@ -62,11 +63,12 @@ with sync_playwright() as p:
     assert any(m["email"] == "sebas@dcstudio.my" for m in mem), mem
     pg.locator(".note", has_text="Team note").click()
     pg.locator("#dlg [data-act=tper]", has_text="Sebas").click()
+    pg.locator("#dlg [data-act=tbrand]", has_text="DINYAN").click()
     pg.locator("#ec").select_option(L[2]); pg.wait_for_timeout(200)
     pg.locator("#dlg [data-act=close]").last.click(); pg.wait_for_timeout(900)
     c = pg.evaluate("window.__db.pp_cards")[0]
     sebas = [m["id"] for m in pg.evaluate("window.__db.pp_members") if m["name"] == "Sebas"][0]
-    assert c["list_id"] == L[2] and c["people"] == [sebas] and c["progress"] == 100, c
+    assert c["list_id"] == L[2] and c["people"] == [sebas] and c["progress"] == 100 and c["brand"] == "b0000000-0000-0000-0000-000000000001", c
     # leave for the teammate
     pg.locator("[data-act=view][data-v=leave]").click()
     pg.locator("#lp").select_option(sebas)
