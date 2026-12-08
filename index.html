@@ -369,6 +369,7 @@ const ICON={
   cal:px(['.k.....k.','kkkkkkkkk','k.......k','kkkkkkkkk','k.k.k.k.k','k.......k','k.k.k.k.k','kkkkkkkkk'],K,16),
   bell:px(['....k....','...kkk...','..kkkkk..','..kkkkk..','..kkkkk..','.kkkkkkk.','kkkkkkkkk','....k....'],K,16),
   bub:px(['.kkkkkkk.','k.......k','k.k.k.k.k','k.......k','.kkkkkkk.','..kk.....','.k.......'],K,16),
+  trash:px(['...kkkk...','kkkkkkkkkk','.k......k.','.k.k..k.k.','.k.k..k.k.','.k.k..k.k.','.k.k..k.k.','.k......k.','..kkkkkk..'],{k:'currentColor'},16),
   lines:px(['kkkkkkkk','........','kkkkkk..','........','kkkkkkkk','........','kkkk....'],K,14),
   dots:px(['kk.kk.kk','kk.kk.kk'],K,20),
   clip:px(['..kkkk..','kkk..kkk','k......k','k.kkkk.k','k......k','k.kkkk.k','k......k','k.kkk..k','k......k','kkkkkkkk'],K,14),
@@ -527,7 +528,8 @@ function report(){
       const flag=(c.done?'✅ ':'')+(h.includes('late')?'🚨 ':'')+(h.includes('soon')?'⏰ ':'')+(h.includes('urgent')?'🔥 ':'');
       const due=k.due?` · Due: ${day(k.due)}${st&&st!=='ok'?` (${dueText(k,st).toLowerCase()})`:''}`:'',labs=k.labels.map(lab).filter(Boolean).map(l=>l.name).join(', ');
       out.push(`${i+1}. ${flag}${k.title}`,`   ${k.progress}% · PIC: ${who}${due}${labs?' · '+labs:''}`)})}
-  const tt=iso(t),lv=S.leave.filter(l=>l.to>=tt&&(!U.fp.size||U.fp.has(l.person))).sort((a,b)=>a.from.localeCompare(b.from));
+  const tt=iso(t),lv=(OWNER||!REMOTE?S.leave:[]).filter(// leave goes in the message only when the owner copies
+    l=>l.to>=tt&&(!U.fp.size||U.fp.has(l.person))).sort((a,b)=>a.from.localeCompare(b.from));
   if(lv.length){out.push('',`*ON LEAVE* (${lv.length})`);lv.forEach((l,i)=>{out.push(`${i+1}. ${pname(l.person)} · ${l.type} · ${lrange(l)} (${dtxt(ldays(l))})${l.from<=tt?' · on leave now':''}`)})}
   if(!all.length&&!lv.length)return'';
   return [`📌 *DC Weekly Update* · ${DOW[t.getDay()]} ${t.getDate()} ${MONTH[t.getMonth()]} ${t.getFullYear()}${nFilters()?' (filtered)':''}`,...out].join('\n')}
@@ -709,7 +711,7 @@ ${U.isNew?'<h2 class="dh">New note</h2>':''}
 ${U.isNew||U.mdEdit||!k.desc?`<div class="mdh"><label class="lbl" for="eds">Notes</label><div class="mdbar" role="toolbar" aria-label="Formatting">${[['ul','• List'],['ck','☐ Checklist'],['b','<b>B</b>'],['i','<i>I</i>'],['a','Link']].map(([f,t])=>`<button class="btn ghosty sm" data-act="mdfmt" data-k="${f}"${f==='b'?' aria-label="Bold"':f==='i'?' aria-label="Italic"':''}>${t}</button>`).join('')}</div></div>
 <textarea id="eds" data-f="desc" data-need="desc" rows="5" placeholder="Details, links, brain dump…">${esc(k.desc)}</textarea>`
 :`<div class="mdh"><span class="lbl">Notes</span><button class="btn ghosty sm" data-act="mdedit">Edit notes</button></div><div class="md">${md(k.desc)}</div>`}
-<p class="miss" id="miss" role="alert" hidden></p><div class="foot">${U.isNew?'<button class="btn ghosty" data-act="cancelnew">Cancel</button><button class="btn" data-act="pin">Pin it</button>':`${OWNER||!REMOTE||k.by===S.me?'<button class="btn danger" data-act="delcard">Bin note</button>':'<span></span>'}<button class="btn" data-act="close">Done</button>`}</div></div>`}
+<p class="miss" id="miss" role="alert" hidden></p><div class="foot">${U.isNew?'<button class="btn ghosty" data-act="cancelnew">Cancel</button><button class="btn" data-act="pin">Pin it</button>':`${OWNER||!REMOTE||k.by===S.me?'<button class="btn danger" data-act="delcard">'+ICON.trash+'Bin note</button>':'<span></span>'}<button class="btn" data-act="close">Done</button>`}</div></div>`}
 // new note: after a Pin attempt, outline what's still empty
 function updNeed(){if(!U.isNew||!U.tried||!S.cards[U.ed])return;const n=needs(S.cards[U.ed]),m=new Set(n.map(x=>x[0])),e=$('#miss');
   $$('[data-need]',dlg).forEach(x=>x.classList.toggle('need',m.has(x.dataset.need)));
