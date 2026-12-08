@@ -66,12 +66,9 @@ with sync_playwright() as p:
     assert pg.locator("#dlg [data-act=tbrand]").all_inner_texts() == ["DINYAN", "MUSANG MAJU", "AMWAY", "GOLD IN", "INTERNAL"], pg.locator("#dlg [data-act=tbrand]").all_inner_texts()
     pg.locator("#dlg [data-act=tbrand]", has_text="Amway").click()
     assert pg.locator("#dlg .cform").count() == 0, "no comments section"
-    # notes: plain text, Link button makes a link, links open in a new tab, HTML stays text
-    assert pg.locator("#dlg [data-act=mdfmt]").count() == 1, "Link is the only formatting button"
-    pg.locator("#eds").fill("brief"); pg.locator("#eds").evaluate("e=>e.setSelectionRange(0,5)")
-    pg.locator("#dlg [data-act=mdfmt]").click(); pg.keyboard.type("https://example.com/brief_v2")
-    pg.locator("#eds").press("End"); pg.locator("#eds").type("\n- [ ] Hero shot <b>x</b>")
-    assert pg.locator("#eds").input_value() == "[brief](https://example.com/brief_v2)\n- [ ] Hero shot <b>x</b>", pg.locator("#eds").input_value()
+    # notes: plain text, links open in a new tab, HTML stays text
+    assert pg.locator("#dlg [data-act=mdfmt]").count() == 0, "no formatting buttons"
+    pg.locator("#eds").fill("[brief](https://example.com/brief_v2)\n- [ ] Hero shot <b>x</b>")
     pg.locator("#edue").fill(__import__("datetime").date.today().isoformat())
     assert pg.locator("#prv").inner_text() == "100%", "done list sets 100%"
     pg.locator("#epr").evaluate("e=>{e.value=35;e.dispatchEvent(new Event('input',{bubbles:true}))}")

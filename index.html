@@ -139,7 +139,7 @@ input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color])
 .meta{display:flex;flex-wrap:wrap;align-items:center;gap:6px;font-size:14px}
 .lab,.due{padding:1px 7px;border:2px solid var(--line);white-space:nowrap}
 .lab{background:var(--c)}.lab.brand,.chip.brand{font-weight:700;text-transform:uppercase;letter-spacing:.5px}.due{background:rgba(255,255,255,.6)}
-.mdh{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}.mdbar{display:flex;gap:6px;flex-wrap:wrap}.mdbar .btn{min-width:40px}
+.mdh{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
 .md{padding:10px 12px;background:rgba(255,255,255,.55);border:2px dashed rgba(0,0,0,.25);overflow-wrap:anywhere}.md{white-space:pre-wrap}
 .md a{color:#1c4fd8;text-decoration:underline}
 .due.over{background:var(--red);color:#fff}.due.today{background:#ff922b}.due.soon{background:#ffe066}.due.ok{background:#69db7c}
@@ -712,7 +712,7 @@ ${U.isNew?'<h2 class="dh">New note</h2>':''}
 <span class="lbl">Labels</span><div class="chips" data-need="labels">${S.labels.map(l=>{const on=k.labels.includes(l.id);return`<button class="chip${on?' on':''}" style="--c:${esc(l.color)}" data-act="tlab" data-id="${esc(l.id)}" aria-pressed="${on}">${labTxt(l)}</button>`}).join('')}<button class="linkish" data-act="settings">+ Add labels in settings</button></div>
 <span class="lbl">Person in charge</span><div class="chips" data-need="people">${S.people.map(p=>{const on=k.people.includes(p.id);return`<button class="chip${on?' on':''}" style="--c:${esc(p.color)}" data-act="tper" data-id="${esc(p.id)}" aria-pressed="${on}">${avaHTML(p)}${esc(p.name)}</button>`}).join('')}</div>
 <label class="lbl" for="epr">Progress <span id="prv">${k.progress}%</span></label><input id="epr" class="prg" type="range" min="0" max="100" step="5" data-f="progress" value="${k.progress}" style="--p:${k.progress}%;--pc:${pcolor(k.progress)}">
-${U.isNew||U.mdEdit||!k.desc?`<div class="mdh"><label class="lbl" for="eds">Notes</label><div class="mdbar" role="toolbar" aria-label="Formatting"><button class="btn ghosty sm" data-act="mdfmt" data-k="a">Link</button></div></div>
+${U.isNew||U.mdEdit||!k.desc?`<label class="lbl" for="eds">Notes</label>
 <textarea id="eds" data-f="desc" data-need="desc" rows="5" placeholder="Details, links, brain dump…">${esc(k.desc)}</textarea>`
 :`<div class="mdh"><span class="lbl">Notes</span><button class="btn ghosty sm" data-act="mdedit">Edit notes</button></div><div class="md">${md(k.desc)}</div>`}
 <p class="miss" id="miss" role="alert" hidden></p><div class="foot">${U.isNew?'<button class="btn ghosty" data-act="cancelnew">Cancel</button><button class="btn" data-act="pin">Pin it</button>':`${OWNER||!REMOTE||k.by===S.me?'<button class="btn danger" data-act="delcard">'+ICON.trash+'Bin note</button>':'<span></span>'}<button class="btn" data-act="close">Done</button>`}</div></div>`}
@@ -793,10 +793,6 @@ async function showBackup(){if(!REMOTE||!OWNER)return;const{data,error}=await sb
 /* notes: plain text; [text](https://…) and bare https:// links become clickable */
 const md=src=>esc(src).replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g,(m,a,u)=>`<a href="${u}" target="_blank" rel="noopener">${a}</a>`)
   .replace(/(^|[\s(])(https?:\/\/[^\s<]+)/g,(m,p,u)=>`${p}<a href="${u}" target="_blank" rel="noopener">${u}</a>`);
-// Link button: wraps the selection as [text](https://…), or a pasted URL as [link](url)
-function mdFmt(){const t=$('#eds',dlg);if(!t)return;const a=t.selectionStart,z=t.selectionEnd,sel=t.value.slice(a,z),url=/^https?:\/\//.test(sel);
-  const txt=url?'link':sel||'link text';t.setRangeText(`[${txt}](${url?sel:'https://'})`,a,z,'end');
-  const s0=url||!sel?a+1:a+txt.length+3,s1=url||!sel?s0+txt.length:s0+8;t.setSelectionRange(s0,s1);t.focus();t.dispatchEvent(new Event('input',{bubbles:true}))}
 const labTxt=l=>(l.icon?esc(l.icon)+' ':'')+esc(l.name);
 const iconSel=(cur,attr)=>`<select class="lic" ${attr} aria-label="Label icon">${LICONS.map(i=>`<option value="${i}"${i===(cur||'')?' selected':''}>${i||'No icon'}</option>`).join('')}</select>`;
 const armed=(b,txt)=>{if(b.dataset.armed)return true;b.dataset.armed=1;b.textContent=txt;return false};
@@ -837,7 +833,6 @@ document.addEventListener('click',e=>{
     case'pin':if(!k.title.trim()){toast('Give it a title first.');$('#et').focus();break}
       if(needs(k).length&&!b.dataset.armed){U.tried=true;updNeed();armed(b,'Pin anyway');$('.foot',dlg).scrollIntoView({block:'nearest'});break}U.isNew=false;U.justPinned=k.id;save();dlg.close();break;
     case'mdedit':U.mdEdit=true;rerender(dlg,edHTML);$('#eds',dlg).focus();break;
-    case'mdfmt':mdFmt();break;
     case'cancelnew':U.isNew=false;colOf(k.id).cards=colOf(k.id).cards.filter(x=>x!==k.id);delete S.cards[k.id];U.ed=null;dlg.close();break;
     case'report':{const txt=report();if(!txt){toast('Nothing to copy: no notes shown.');break}
       const show=()=>{setD.innerHTML=`<button class="btn ghosty x" data-act="close" aria-label="Close">X</button><div class="dlgin"><h2 class="dh">Copy this update</h2><p class="hint">Copying is blocked here. Select the text and copy it yourself.</p><textarea rows="14" readonly aria-label="Update text">${esc(txt)}</textarea></div>`;setD.showModal();$('textarea',setD).select()};
