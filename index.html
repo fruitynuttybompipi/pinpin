@@ -709,9 +709,13 @@ function alerts(){
       if(REMOTE&&k.people.includes(S.me)&&k.by&&k.by!==S.me&&recent(k.made))out.push({key:'tag:'+id,kind:'tag',id,at:k.made,text:`${pname(k.by)} put you in charge of ${q(k)}`});
       if(REMOTE&&mine&&c.done&&recent(k.doneAt)&&k.actBy&&k.actBy!==myName&&/^moved this to/.test(k.act||''))out.push({key:`done:${id}:${k.doneAt}`,kind:'done',id,at:k.doneAt,text:`${k.actBy} moved ${q(k)} to ${c.name}`})}}
   // Monday: nudge the owner to send the weekly update
+  // members: from 5:30pm on the week's last working day (Friday, or earlier if Friday is a holiday), a nudge to update notes
+  if(!OWNER){const t0=today(),d=new Date(t0);d.setDate(d.getDate()+(5-d.getDay()));while(!workday(d)&&d>t0)d.setDate(d.getDate()-1);
+    const at=new Date(t0).setHours(17,30,0,0);if(iso(d)===iso(t0)&&workday(t0)&&Date.now()>=at)
+      out.push({key:'fri:'+iso(t0),kind:'fri',go:'board',at,text:`📝 ${t0.getDay()===5?"It's Friday":'Last workday this week'}: please update your notes (list, progress, due dates) before you log off`})}
   if(OWNER&&today().getDay()===1)out.push({key:'weekly:'+iso(today()),kind:'weekly',go:'copy',at:today().getTime(),text:"It's Monday: tap to copy the DC Weekly Update"});
   return out.sort((a,b)=>b.at-a.at).slice(0,15)}// newest 15 only; older ones drop off
-const AI={bday:()=>'🎂',soon:()=>ICON.clock,late:()=>'!',stale:()=>'Zz',leave:()=>'LV',tag:()=>'@',cm:()=>ICON.bub,done:()=>'OK',wip:()=>'++',weekly:()=>ICON.clip};
+const AI={fri:()=>'📝',bday:()=>'🎂',soon:()=>ICON.clock,late:()=>'!',stale:()=>'Zz',leave:()=>'LV',tag:()=>'@',cm:()=>ICON.bub,done:()=>'OK',wip:()=>'++',weekly:()=>ICON.clip};
 function renderAlerts(){const A=alerts(),pop='Notification' in window&&Notification.permission==='default';
   const box=$('#apop');box.style.top=$('.rail').getBoundingClientRect().bottom+8+'px';
   box.innerHTML=`<div class="ahead"><h2 class="dh">Alerts</h2><button class="btn ghosty sm" data-act="readall"${A.some(a=>!seen.has(a.key))?'':' disabled'}>Mark all as read</button>${pop?'<button class="btn ghosty sm" data-act="popups">Pop-up alerts</button>':''}</div>
