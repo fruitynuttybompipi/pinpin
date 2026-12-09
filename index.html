@@ -1071,7 +1071,9 @@ async function boot(){
   WHO=who;OWNER=!!who.owner;S.me=who.id;
   if(!await pull())return;
   if(!per(S.me)?.avatar)setTimeout(()=>openAv(true),400);// first visit: pick a pixel look
-  const ch=sb.channel('pinpin');for(const t of Object.values(TBL))ch.on('postgres_changes',{event:'*',schema:'public',table:t},schedulePull);ch.subscribe();
+  const ch=sb.channel('pinpin');for(const t of Object.values(TBL))ch.on('postgres_changes',{event:'*',schema:'public',table:t},schedulePull);// a sleeping laptop or backgrounded phone drops the live link and misses changes: reload notes on reconnect and when the tab comes back
+  let live=false;ch.subscribe(st=>{if(st==='SUBSCRIBED'){if(live)schedulePull();live=true}});
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden)schedulePull()});
   $('#gate').hidden=true;
 }
 

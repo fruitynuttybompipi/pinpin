@@ -33,6 +33,11 @@ with sync_playwright() as p:
     pg = page(b, {"id": O, "email": "cc@dcstudio.my", "owner": True, "name": "CC"})
     assert pg.locator("#gate").is_hidden(), pg.locator("#gmsg").inner_text()
     assert pg.locator(".col").count() == 3, "lists loaded"
+    # a note a teammate added while this tab slept shows up when the tab comes back
+    pg.evaluate("""window.__db.pp_cards.push({id:'00000000-0000-4000-8000-0000000000c9',list_id:'%s',title:'Made while asleep',descr:'',pos:0,progress:0,color:'',labels:[],people:[],brand:'',created_at:new Date().toISOString(),created_by:'%s',done_at:null,archived:false});
+      document.dispatchEvent(new Event('visibilitychange'))""" % (L[0], O)); pg.wait_for_timeout(500)
+    assert "Made while asleep" in pg.locator(".col").first.inner_text(), "refreshed on tab focus"
+    pg.evaluate("window.__db.pp_cards=[]; document.dispatchEvent(new Event('visibilitychange'))"); pg.wait_for_timeout(500)
     pg.wait_for_timeout(100)
     # owner sees when the nightly backup last ran
     pg.evaluate("document.querySelector('#avD').close()"); pg.locator("#setbtn").click(); pg.wait_for_timeout(200)
