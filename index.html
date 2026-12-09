@@ -160,6 +160,7 @@ input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color])
 .als{position:absolute;top:-15px;left:-10px;z-index:1;display:flex;gap:5px}
 .al{display:grid;place-items:center;width:30px;height:30px;color:var(--ink);background:var(--paper);box-shadow:var(--px);animation:bob .8s steps(2) infinite}
 .al.late{background:var(--red);color:#fff;font:14px "Press Start 2P",monospace}.al.soon{background:#ffe066}
+.al.chg{width:auto;padding:0 5px;background:#4dabf7;color:#fff;font:9px/1 "Press Start 2P",monospace}
 .al.urg svg{animation:flick .35s steps(2) infinite}
 @keyframes bob{50%{translate:0 -3px}}@keyframes flick{50%{scale:1.15 .88}}
 .ic{display:inline-flex;align-items:center;gap:4px}
@@ -471,9 +472,9 @@ function noteHTML(k,col){
   const st=dueState(k,col.done),r=((hash(k.id)%7)-3)*.6,h=hot(k,col);
   const als=(h.includes('late')?'<span class="al late" title="Overdue">!</span>':'')+(h.includes('soon')?`<span class="al soon" title="Due soon">${ICON.clock}</span>`:'')+(h.includes('urgent')?`<span class="al urg" title="Urgent">${ICON.fire}</span>`:'');
   const br=brand(k.brand),labs=(br?`<span class="lab brand" style="--c:${esc(br.color)}">${esc(br.name)}</span>`:'')+k.labels.map(lab).filter(Boolean).map(l=>`<span class="lab" style="--c:${esc(l.color)}">${labTxt(l)}</span>`).join('');
-  const ar=isArch(k);
-  return `<article class="note${col.done?' isdone':''}${ar?' arch':''}${match(k)?'':' hide'}${h.map(x=>' '+x).join('')}" tabindex="0" data-id="${esc(k.id)}" style="--nc:${esc(k.color)};--r:${r}deg" aria-label="${esc(k.title)}">
-<span class="pin">${pinSvg(k.id)}</span>${als?`<span class="als">${als}</span>`:''}<h3>${esc(k.title)}</h3>
+  const ar=isArch(k),cb=changedBy(k);
+  return `<article class="note${col.done?' isdone':''}${ar?' arch':''}${match(k)?'':' hide'}${h.map(x=>' '+x).join('')}" tabindex="0" data-id="${esc(k.id)}" style="--nc:${esc(k.color)};--r:${r}deg" aria-label="${esc(k.title)}${cb?`, changed by ${esc(cb)}`:''}">
+<span class="pin">${pinSvg(k.id)}</span>${als||cb?`<span class="als">${cb?`<span class="al chg" title="Changed by ${esc(cb)} since you last opened it">NEW</span>`:''}${als}</span>`:''}<h3>${esc(k.title)}</h3>
 ${k.progress?`<div class="progrow" title="Progress"><span class="prog"><i style="width:${k.progress}%;--pc:${pcolor(k.progress)}"></i></span>${k.progress}%</div>`:''}
 <div class="meta">${labs}${k.due?`<span class="due ${st}">${dueText(k,st)}</span>`:''}${k.desc?`<span class="ic" title="Has notes">${ICON.lines}</span>`:''}${ar?'<span class="atag">Archived</span>':''}<span class="avas">${k.people.map(per).filter(Boolean).map(avaHTML).join('')}</span></div>${REMOTE&&k.act?`<p class="act">${esc(k.actBy)} ${esc(k.act)} · ${ago(k.actAt)}</p>`:''}</article>`}
 const menuHTML=c=>`<div class="cmenu" role="menu">
@@ -606,6 +607,13 @@ function updLeaveDays(){const F=U.lf,e=$('#ldays');if(!e)return;const y=String(t
 /* ---------- alerts ---------- */
 const DAY=864e5,STALE=/doing|review/i;
 let seen=new Set();try{seen=new Set(JSON.parse(localStorage.getItem('pinpin.seen'))||[])}catch(e){}
+// notes a teammate changed (edit, move or comment) since I last opened them; first visit counts from now
+let looked={};try{looked=JSON.parse(localStorage.getItem('pinpin.looked'))||{}}catch(e){}
+const saveLooked=()=>{for(const id in looked)if(id!=='_since'&&!S.cards[id])delete looked[id];try{localStorage.setItem('pinpin.looked',JSON.stringify(looked))}catch(e){}};
+if(!looked._since){looked._since=Date.now();saveLooked()}
+function changedBy(k){if(!REMOTE)return'';const t=looked[k.id]||looked._since;
+  if(k.actBy&&k.actBy!==per(S.me)?.name&&k.actAt>t)return k.actBy;
+  const c=k.comments.findLast(c=>c.by!==S.me&&c.at>t);return c?c.name||pname(c.by):''}
 const saveSeen=()=>{try{localStorage.setItem('pinpin.seen',JSON.stringify([...seen].slice(-500)))}catch(e){}};
 const touch=k=>{if(k)k.upd=Date.now()};
 const lastTouch=k=>Math.max(k.actAt||0,k.upd||0,k.made||0,...k.comments.map(c=>c.at||0));
@@ -744,7 +752,7 @@ function updNeed(){if(!U.isNew||!U.tried||!S.cards[U.ed])return;const n=needs(S.
   $$('[data-need]',dlg).forEach(x=>x.classList.toggle('need',m.has(x.dataset.need)));
   e.hidden=!n.length;e.textContent=n.length?`You haven't filled in: ${n.map(x=>x[1]).join(', ')}.`:''}
 function rerender(d,html){const s=$('.dlgin',d)?.scrollTop||0;d.innerHTML=html();$('.dlgin',d).scrollTop=s;if(d===dlg)updNeed()}
-function openCard(id){if(!S.cards[id])return;U.ed=id;U.tried=false;U.mdEdit=false;dlg.innerHTML=edHTML();updNeed();if(!dlg.open)dlg.showModal();$('#et').focus()}
+function openCard(id){if(!S.cards[id])return;U.ed=id;if(REMOTE&&changedBy(S.cards[id])){looked[id]=Date.now();saveLooked();renderView()}U.tried=false;U.mdEdit=false;dlg.innerHTML=edHTML();updNeed();if(!dlg.open)dlg.showModal();$('#et').focus()}
 dlg.addEventListener('close',()=>{const k=S.cards[U.ed];
   if(k&&U.isNew&&!k.title.trim()){colOf(k.id).cards=colOf(k.id).cards.filter(x=>x!==k.id);delete S.cards[k.id]}// closed a blank new note: drop it
   else if(k){if(U.isNew)U.justPinned=k.id;if(!k.title.trim())k.title='Untitled';save()}

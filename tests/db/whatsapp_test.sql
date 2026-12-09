@@ -36,6 +36,44 @@ update posts set status = 'draft'; update posts set status = 'pending';
 reset role;
 select count(*) from net.sent;
 
+\echo owner reviews: creator and assignee get a message, each once; no ID = no message
+insert into team_members (name, email) values ('Christine', 'christine@dcstudio.my');
+insert into member_telegram values ('sebas@dcstudio.my', '111'), ('christine@dcstudio.my', '222'), ('cc@dcstudio.my', '999');
+update posts set assignee = 'Christine';
+set role authenticated;
+select pg_temp.as_user('cc@dcstudio.my') \g /dev/null
+update posts set status = 'approved';
+\echo (expect 111 and 222, both ✅ Approved)
+reset role;
+select params ->> 'chat_id', split_part(params ->> 'text', E'\n', 1) from net.sent order by 1;
+delete from net.sent;
+set role authenticated;
+select pg_temp.as_user('cc@dcstudio.my') \g /dev/null
+update posts set caption = 'edited by owner';      -- no status change: nothing
+update posts set status = 'posted';                 -- approved -> posted: nothing
+update posts set status = 'pending';
+update posts set status = 'draft', review_note = 'Brighter photo please';
+\echo (expect 2 sent back with feedback, nothing else)
+reset role;
+select params ->> 'chat_id', replace(params ->> 'text', E'\n', ' | ') from net.sent order by 1;
+delete from net.sent;
+update posts set assignee = 'Sebas', status = 'pending';
+set role authenticated;
+select pg_temp.as_user('cc@dcstudio.my') \g /dev/null
+update posts set status = 'approved';
+\echo creator is also the assignee (expect one message, 111)
+reset role;
+select params ->> 'chat_id' from net.sent;
+delete from net.sent;
+delete from member_telegram;
+update posts set status = 'pending';
+set role authenticated;
+select pg_temp.as_user('cc@dcstudio.my') \g /dev/null
+update posts set status = 'approved';
+\echo no Telegram IDs (expect 0)
+reset role;
+select count(*) from net.sent;
+
 \echo daily summary (expect Due today, Overdue, No update: Idle note, Stuck in Review: Banner, Posts waiting; no Fresh note, no Idea)
 update pp_cards set due = (now() at time zone 'Asia/Kuala_Lumpur')::date where title = 'Banner';
 insert into pp_cards (list_id, title, due) select id, 'Old', '2026-01-01' from pp_lists where name = 'To do';

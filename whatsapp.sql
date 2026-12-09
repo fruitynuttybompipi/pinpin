@@ -12,6 +12,8 @@
 --
 -- You get a message when (only for things a teammate does, not you):
 --   Calendar: a post is submitted for approval
+-- Your team gets a message when you approve or send back their post (calendar), if you put their
+-- Telegram ID in the calendar's Settings > Team members. Each person must message your bot once first.
 --   PINPIN:   a note is moved into Review, a comment is added, leave is applied for
 -- And on weekdays at 10am (Malaysia time): who is on leave the next working day, notes due today, overdue count,
 -- notes with no update for 2+ working days (Review: 3+), and posts still waiting for approval.
@@ -33,18 +35,25 @@ insert into private.notify_config (id) values (1) on conflict (id) do nothing;
 
 -- ---------- Send one Telegram message ----------
 -- pg_net queues the request and sends it after the save commits, so a slow or failed send never blocks the app.
-create or replace function private.wa(msg text) returns void
+create or replace function private.tg(chat text, msg text) returns void
 language plpgsql security definer set search_path = public as $$
 declare c private.notify_config;
 begin
   select * into c from private.notify_config where id = 1;
-  if c.id is null or not c.enabled or c.bot_token = '' or c.chat_id = '' then return; end if;
+  if c.id is null or not c.enabled or c.bot_token = '' or coalesce(chat, '') = '' then return; end if;
   -- plain text (no parse_mode): captions with stray * or _ would make Telegram reject Markdown
   perform net.http_post('https://api.telegram.org/bot' || c.bot_token || '/sendMessage',
-    jsonb_build_object('chat_id', c.chat_id, 'text', left(msg, 4000), 'link_preview_options', jsonb_build_object('is_disabled', true)));
+    jsonb_build_object('chat_id', chat, 'text', left(msg, 4000), 'link_preview_options', jsonb_build_object('is_disabled', true)));
 exception when others then
   raise warning 'Telegram alert not sent: %', sqlerrm;   -- never stop the save
 end $$;
+revoke execute on function private.tg(text, text) from public, anon, authenticated;
+
+-- to the owner
+create or replace function private.wa(msg text) returns void
+language sql security definer set search_path = public as $$
+  select private.tg((select chat_id from private.notify_config where id = 1), msg);
+$$;
 revoke execute on function private.wa(text) from public, anon, authenticated;
 
 -- ---------- Content Calendar: post submitted for approval ----------
@@ -63,6 +72,32 @@ end $$;
 drop trigger if exists wa_post on public.posts;
 create trigger wa_post after insert or update of status on public.posts
   for each row execute function private.wa_post();
+
+-- ---------- Content Calendar: owner approved or sent back a post -> the people it belongs to ----------
+create or replace function private.wa_review() returns trigger
+language plpgsql security definer set search_path = public as $$
+declare chat text;
+begin
+  if public.is_owner() and to_regclass('public.member_telegram') is not null
+     and (new.status = 'approved' and old.status not in ('approved', 'posted') or old.status = 'pending' and new.status = 'draft') then
+    -- whoever created it and whoever it's assigned to (once each, never the owner)
+    for chat in select distinct t.chat_id from public.member_telegram t
+      where lower(t.email) <> public.my_email() and lower(t.email) in (lower(new.created_by),
+        (select lower(email) from public.team_members where name = new.assignee))
+    loop
+      perform private.tg(chat, format(E'%s\n%s · %s\n%s%s\nhttps://fruitynuttybompipi.github.io/content-calendar/',
+        case when new.status = 'approved' then '✅ Approved' else '↩️ Sent back' end,
+        coalesce((select name from public.brands where id = new.brand_id), 'Post'),
+        to_char(new.post_date, 'Dy DD Mon'),
+        left(new.caption, 120),
+        case when new.status = 'draft' and coalesce(new.review_note, '') <> '' then E'\nFeedback: ' || new.review_note else '' end));
+    end loop;
+  end if;
+  return null;
+end $$;
+drop trigger if exists wa_review on public.posts;
+create trigger wa_review after update of status on public.posts
+  for each row execute function private.wa_review();
 
 -- ---------- PINPIN: note moved into Review ----------
 create or replace function private.wa_card() returns trigger

@@ -38,6 +38,18 @@ with sync_playwright() as p:
       document.dispatchEvent(new Event('visibilitychange'))""" % (L[0], O)); pg.wait_for_timeout(500)
     assert "Made while asleep" in pg.locator(".col").first.inner_text(), "refreshed on tab focus"
     pg.evaluate("window.__db.pp_cards=[]; document.dispatchEvent(new Event('visibilitychange'))"); pg.wait_for_timeout(500)
+    # a teammate's edit marks the note NEW until I open it; my own edits don't
+    pg.evaluate("""const t=new Date(Date.now()+2000).toISOString();
+      window.__db.pp_cards.push({id:'00000000-0000-4000-8000-0000000000c8',list_id:'%s',title:'Teammate edit',descr:'',pos:0,progress:0,color:'',labels:[],people:[],brand:'',created_at:t,created_by:'%s',done_at:null,archived:false,act:'changed the title',act_by:'Andrew',act_at:t},
+        {id:'00000000-0000-4000-8000-0000000000c7',list_id:'%s',title:'My edit',descr:'',pos:1,progress:0,color:'',labels:[],people:[],brand:'',created_at:t,created_by:'%s',done_at:null,archived:false,act:'changed the title',act_by:'CC',act_at:t});
+      document.dispatchEvent(new Event('visibilitychange'))""" % (L[0], O, L[0], O)); pg.wait_for_timeout(2600)
+    pg.evaluate("document.dispatchEvent(new Event('visibilitychange'))"); pg.wait_for_timeout(500)
+    te, me = pg.locator('.note', has_text='Teammate edit'), pg.locator('.note', has_text='My edit')
+    assert te.locator('.al.chg').count() == 1 and me.locator('.al.chg').count() == 0, "NEW only on the teammate's note"
+    assert 'changed by Andrew' in te.get_attribute('aria-label')
+    pg.evaluate("document.querySelector('#avD').open&&document.querySelector('#avD').close()"); te.click(); pg.wait_for_timeout(300); pg.keyboard.press('Escape'); pg.wait_for_timeout(300)
+    assert pg.locator('.note', has_text='Teammate edit').locator('.al.chg').count() == 0, "opening clears NEW"
+    pg.evaluate("window.__db.pp_cards=[]; document.dispatchEvent(new Event('visibilitychange'))"); pg.wait_for_timeout(500)
     pg.wait_for_timeout(100)
     # owner sees when the nightly backup last ran
     pg.evaluate("document.querySelector('#avD').close()"); pg.locator("#setbtn").click(); pg.wait_for_timeout(200)

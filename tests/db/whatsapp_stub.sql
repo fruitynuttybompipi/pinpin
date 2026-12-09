@@ -10,7 +10,9 @@ create function cron.schedule(n text, s text, c text) returns bigint language sq
 
 create table public.brands (id uuid primary key default gen_random_uuid(), name text not null);
 create table public.posts (id uuid primary key default gen_random_uuid(), brand_id uuid references public.brands(id),
-  post_date date not null, caption text not null, status text not null default 'draft');
+  post_date date not null, caption text not null, status text not null default 'draft',
+  assignee text, created_by text default lower(coalesce(auth.jwt() ->> 'email', '')), review_note text);
+create table public.member_telegram (email text primary key, chat_id text not null);
 create function public.my_email() returns text language sql stable as $$ select lower(coalesce(auth.jwt() ->> 'email', '')) $$;
 create function public.is_owner() returns boolean language sql stable security definer set search_path = public as $$
   select exists (select 1 from public.team_members where lower(email) = public.my_email() and is_owner) $$;

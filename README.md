@@ -43,6 +43,7 @@ PINPIN saves to the same Supabase project as the content calendar, in its own `p
 `whatsapp.sql` sends the owner Telegram messages through their own bot, for PINPIN and the content calendar (same Supabase project):
 a post submitted for approval, a note moved into Review, a new comment, leave applied (only when a teammate does it), plus a weekday 10am summary (also notes idle 2+ working days, Review 3+; says so on a quiet day).
 (It was built for CallMeBot WhatsApp first; CallMeBot was full, so it sends to Telegram.)
+Team members also get a message when the owner approves or sends back their calendar post, once the owner puts their Telegram ID in the calendar's Settings > Team members (each person messages the bot once, then gets their ID from @userinfobot).
 1. In Telegram, message @BotFather, send `/newbot`, copy the token. Send your new bot any message.
 2. Open `https://api.telegram.org/bot<TOKEN>/getUpdates` and copy your chat id (`"chat":{"id": ...}`).
 3. Supabase > SQL Editor: paste all of `whatsapp.sql` and **Run**.
