@@ -12,8 +12,6 @@
 --
 -- You get a message when (only for things a teammate does, not you):
 --   Calendar: a post is submitted for approval
--- Your team gets a message when you approve or send back their post (calendar), if you put their
--- Telegram ID in the calendar's Settings > Team members. Each person must message your bot once first.
 --   PINPIN:   a note is moved into Review, a comment is added, leave is applied for
 -- And on weekdays at 10am (Malaysia time): who is on leave the next working day, notes due today, overdue count,
 -- notes with no update for 2+ working days (Review: 3+), and posts still waiting for approval.
@@ -74,6 +72,7 @@ create trigger wa_post after insert or update of status on public.posts
   for each row execute function private.wa_post();
 
 -- ---------- Content Calendar: owner approved or sent back a post -> the people it belongs to ----------
+-- Unused for now: sends only to rows in public.member_telegram, which has no screen to fill it.
 create or replace function private.wa_review() returns trigger
 language plpgsql security definer set search_path = public as $$
 declare chat text;
