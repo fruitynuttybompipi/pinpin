@@ -523,17 +523,22 @@ let tJump;board.addEventListener('scroll',()=>{clearTimeout(tJump);tJump=setTime
 /* copy-as-message: every shown note, list by list, with progress and person in charge */
 const DOW=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
 const day=s=>{const d=pd(s);return`${DOW[d.getDay()]} ${d.getDate()} ${MONTH[d.getMonth()].slice(0,3)}`};
+// coloured square for a brand in chat: the emoji square closest to its colour
+const SQ=[['🟥',230,70,70],['🟧',255,150,60],['🟨',255,215,60],['🟩',90,200,110],['🟦',80,160,240],['🟪',170,120,230],['🟫',150,100,60],['⬛',40,40,40],['⬜',220,220,220]];
+const sq=hex=>{const n=parseInt(String(hex).slice(1),16),r=n>>16&255,g=n>>8&255,b=n&255;return SQ.reduce((m,q)=>{const d=(q[1]-r)**2+(q[2]-g)**2+(q[3]-b)**2;return d<m[1]?[q[0],d]:m},['⬜',1e9])[0]};
 function report(){
   const t=today(),out=[],all=[];
   const STAGE=['to do','doing','review','done'],rank=c=>{const i=STAGE.indexOf(c.name.trim().toLowerCase());return i<0?STAGE.length:i};
-  for(const c of S.cols.filter(c=>!/idea/i.test(c.name)).sort((a,b)=>rank(a)-rank(b))){// shortcut: Ideas lists skipped by name; add a per-list toggle if lists get renamed
-    const ks=c.cards.map(id=>S.cards[id]).filter(k=>k&&match(k));
-    if(!ks.length){if(rank(c)<STAGE.length)out.push('',`*${c.name.toUpperCase()}* (0)`,'– nothing here');continue}all.push(...ks.map(k=>[k,c]));
-    out.push('',`*${c.name.toUpperCase()}* (${ks.length})`);
-    ks.forEach((k,i)=>{const h=hot(k,c),st=dueState(k,c.done),who=k.people.map(per).filter(Boolean).map(p=>p.name).join(', ')||'unassigned';
-      const flag=(c.done?'✅ ':'')+(h.includes('late')?'🚨 ':'')+(h.includes('soon')?'⏰ ':'')+(h.includes('urgent')?'🔥 ':'');
-      const due=k.due?` · Due: ${day(k.due)}${st&&st!=='ok'?` (${dueText(k,st).toLowerCase()})`:''}`:'',labs=k.labels.map(lab).filter(Boolean).map(l=>l.name).join(', ');
-      out.push(`${i+1}. ${flag}${k.title}`,`   ${k.progress}% · PIC: ${who}${due}${labs?' · '+labs:''}`)})}
+  const cols=S.cols.filter(c=>!/idea/i.test(c.name)).sort((a,b)=>rank(a)-rank(b));// shortcut: Ideas lists skipped by name; add a per-list toggle if lists get renamed
+  // one section per brand (brands with nothing are left out), lists inside it in stage order, notes without a brand last
+  for(const b of [...S.brands,{id:'',name:'No brand',color:'#ced4da'}]){const sec=[];
+    for(const c of cols){const ks=c.cards.map(id=>S.cards[id]).filter(k=>k&&match(k)&&(k.brand||'')===b.id&&(b.id||!brand(k.brand)));if(!ks.length)continue;
+      all.push(...ks);sec.push(`_${c.name}_`);
+      ks.forEach((k,i)=>{const h=hot(k,c),st=dueState(k,c.done),who=k.people.map(per).filter(Boolean).map(p=>p.name).join(', ')||'unassigned';
+        const flag=(c.done?'✅ ':'')+(h.includes('late')?'🚨 ':'')+(h.includes('soon')?'⏰ ':'')+(h.includes('urgent')?'🔥 ':'');
+        const due=k.due?` · Due: ${day(k.due)}${st&&st!=='ok'?` (${dueText(k,st).toLowerCase()})`:''}`:'';
+        sec.push(`${i+1}. ${flag}${k.title}`,`   ${k.progress}% · PIC: ${who}${due}`)})}
+    if(sec.length)out.push('',`${sq(b.color)} *${b.name.toUpperCase()}*`,...sec)}
   const tt=iso(t),lv=(OWNER||!REMOTE?S.leave:[]).filter(// leave goes in the message only when the owner copies
     l=>l.to>=tt&&(!U.fp.size||U.fp.has(l.person))).sort((a,b)=>a.from.localeCompare(b.from));
   if(lv.length){out.push('',`*ON LEAVE* (${lv.length})`);lv.forEach((l,i)=>{out.push(`${i+1}. ${pname(l.person)} · ${l.type} · ${lrange(l)} (${dtxt(ldays(l))})${l.from<=tt?' · on leave now':''}`)})}
@@ -570,7 +575,7 @@ function renderRemind(){const t=iso(today()),r=remindList(),e=$('#remind');
   e.innerHTML=r.map(l=>{const n=ldays(l),soon=l.from>t;return `<p>${ICON.clock}<span>${soon?'Reminder: ':''}<b>${esc(pname(l.person))}</b> is on ${l.type} ${soon?(l.from===plus(1)?'tomorrow':day(l.from)):'today'} · ${esc(lrange(l))} (${dtxt(n)})</span></p>`}).join('')}
 function lvItem(l){const t=iso(today()),n=ldays(l),now=l.from<=t&&l.to>=t,soon=!now&&l.from>t&&l.from<=nextWork(),p=per(l.person);
   const when=l.to<t?'':now?'On leave now':soon?(l.from===plus(1)?'Tomorrow':'Starts '+DOW[pd(l.from).getDay()]):`In ${Math.round((pd(l.from)-today())/864e5)} days`;
-  return `<li class="lv${now?' now':soon?' soon':''}">${p?avaHTML(p):''}<b>${esc(pname(l.person))}</b><span class="lt ${l.type}">${l.type}</span><span>${esc(lrange(l))} · ${dtxt(n)}${l.reason?' · '+esc(l.reason):''}</span>${when?`<span class="when">${when}</span>`:''}${OWNER||l.person===S.me?`<button class="btn ghosty sm" data-act="dellv" data-id="${esc(l.id)}" aria-label="Remove this leave">X</button>`:''}</li>`}
+  return `<li class="lv${now?' now':soon?' soon':''}">${p?avaHTML(p):''}<b>${esc(pname(l.person))}</b><span class="lt ${l.type}">${l.type}</span><span>${esc(lrange(l))} · ${dtxt(n)}${l.reason&&l.type!=='AL'?' · '+esc(l.reason):''}</span>${when?`<span class="when">${when}</span>`:''}${OWNER||l.person===S.me?`<button class="btn ghosty sm" data-act="dellv" data-id="${esc(l.id)}" aria-label="Remove this leave">X</button>`:''}</li>`}
 function renderLeave(){
   const F=U.lf,t=iso(today()),y=String(today().getFullYear());if(!per(F.person))F.person=S.me;
   const cur=S.leave.filter(l=>l.to>=t).sort((a,b)=>a.from.localeCompare(b.from)),past=S.leave.filter(l=>l.to<t).sort((a,b)=>b.from.localeCompare(a.from));
@@ -583,7 +588,7 @@ ${OWNER?'<button type="button" class="linkish" data-act="settings">Not listed? A
 <span class="lbl">Length</span><div class="seg" role="radiogroup" aria-label="Leave length">${[['','Full day(s)'],['AM','Half day AM'],['PM','Half day PM']].map(([v,n])=>`<button type="button" role="radio" aria-checked="${F.half===v}" class="${F.half===v?'on':''}" data-act="lhalf" data-h="${v}"><small>${n}</small></button>`).join('')}</div>
 <div class="row"><div><label class="lbl" for="lfrom">${F.half?'Date':'From'}</label><input id="lfrom" type="date" data-l="from" value="${esc(F.from)}"></div><div${F.half?' hidden':''}><label class="lbl" for="lto">To</label><input id="lto" type="date" data-l="to" min="${esc(F.from)}" value="${esc(F.to)}"></div></div>
 <p class="ldays" id="ldays" aria-live="polite"></p>
-<label class="lbl" for="lr">Reason (optional)</label><input id="lr" data-l="reason" value="${esc(F.reason)}" placeholder="e.g. family trip">
+${F.type==='AL'?'':`<label class="lbl" for="lr">Reason (optional)</label><input id="lr" data-l="reason" value="${esc(F.reason)}" placeholder="e.g. clinic visit">`}
 <button class="btn">Apply leave</button></form>
 <div><h2 class="lh">Coming up</h2>${cur.length?`<ul class="lvl">${cur.map(lvItem).join('')}</ul>`:'<p class="nope">Nobody is off. Full house.</p>'}
 <h2 class="lh">Days taken in ${y}</h2>${rows.length?`<div class="scroll"><table class="tot"><thead><tr><th>Person</th><th class="n">AL</th><th class="n">MC</th><th class="n">Total</th></tr></thead><tbody>${rows.map(([p,o])=>`<tr><td>${esc(p.name)}</td><td class="n">${o.AL}</td><td class="n">${o.MC}</td><td class="n"><b>${o.AL+o.MC}</b></td></tr>`).join('')}</tbody></table></div>`:'<p class="nope">No leave taken yet this year.</p>'}
@@ -917,7 +922,7 @@ document.addEventListener('submit',e=>{
   if(f.id==='lform'){const F=U.lf,bad=m=>{toast(m)};
     if(!per(F.person))return bad('Pick who is taking leave.');if(!F.from||!F.to)return bad('Pick the From and To dates.');
     if(F.to<F.from)return bad('To date is before From date.');const n=ldays(F);if(!n)return bad(noDays(F.from,F.half?F.from:F.to)+'.');
-    S.leave.push({id:uid(),person:F.person,type:F.type,half:F.half,from:F.from,to:F.half?F.from:F.to,reason:F.reason.trim(),made:Date.now(),by:S.me});
+    S.leave.push({id:uid(),person:F.person,type:F.type,half:F.half,from:F.from,to:F.half?F.from:F.to,reason:F.type==='AL'?'':F.reason.trim(),made:Date.now(),by:S.me});
     toast(`Leave added: ${pname(F.person)}, ${F.type}, ${dtxt(n)}.`);U.lf={...F,from:'',to:'',reason:''};save();render();return}
   const v=(f.querySelector('textarea,input')?.value||'').trim();if(!v)return;
   if(f.classList.contains('sadd')){const kind=f.dataset.kind,arr=kind==='per'?S.people:kind==='brand'?S.brands:S.labels,em=($('.pe',f)?.value||'').trim().toLowerCase();

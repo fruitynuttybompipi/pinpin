@@ -92,9 +92,11 @@ with sync_playwright() as p:
     # copy update as a message
     pg.locator("#cbtn").click(); pg.wait_for_timeout(200)
     txt = pg.evaluate("window.__copied")
-    assert "*DONE*" in txt and "PIC: Me" in txt and "35%" in txt and "Test note" in txt, txt
-    assert "*IDEAS*" not in txt and "▓" not in txt, txt
-    assert txt.index("*TO DO*") < txt.index("*DOING*") < txt.index("*REVIEW* (0)") < txt.index("*DONE*"), "stages in order, empty Review listed"
+    amway, nob = txt.split("*AMWAY*")[1].split("*NO BRAND*")[0], txt.split("*NO BRAND*")[1].split("*ON LEAVE*")[0]
+    assert "🟦 *AMWAY*" in txt and "_Done_" in amway and "Test note" in amway and "PIC: " in amway and "35%" in amway, txt
+    assert "*DINYAN*" not in txt and "Ideas" not in txt and "▓" not in txt, "empty brands and Ideas left out"
+    assert "Brand A" not in txt and "Social" not in txt, "no labels in the message"
+    assert nob.index("_To do_") < nob.index("_Doing_") < nob.index("_Done_"), "lists in stage order inside a brand"
     print(txt)
 
     # filter by the new label
@@ -129,6 +131,10 @@ with sync_playwright() as p:
     pg.locator("#lform .btn").click(); pg.wait_for_timeout(200)
     assert pg.locator(".lv", has_text="PM half day").count() == 1, "half day listed"
     pg.screenshot(path="shot_leave.png")
+    pg.locator("[role=radio]", has_text="AL").first.click(); pg.wait_for_timeout(100)
+    assert pg.locator("#lr").count() == 0, "no reason asked for annual leave"
+    pg.locator("[role=radio]", has_text="MC").first.click(); pg.wait_for_timeout(100)
+    assert pg.locator("#lr").count() == 1, "reason still optional for MC"
     pg.locator("#cbtn").click(); pg.wait_for_timeout(200)
     txt = pg.evaluate("window.__copied")
     assert "*ON LEAVE* (2)" in txt and "Me · MC" in txt and "(0.5 day)" in txt, txt
@@ -138,7 +144,7 @@ with sync_playwright() as p:
     pg.locator("[data-act=view][data-v=cal]").click()
     assert pg.locator(".grid .mini", has_text="Test note").count() == 1, "calendar shows dated note"
     pg.screenshot(path="shot_cal.png")
-    assert pg.locator(".grid .lvm").count() >= 3, "leave on calendar"
+    assert pg.locator(".grid .lvm").count() >= 2, "leave on calendar"  # fewer when the range hits a weekend or holiday
     for _ in range(24):   # walk to Dec 2027 to check holidays show
         if "December 2027" in pg.locator(".calhead h2").inner_text(): break
         pg.locator("[data-act=mon][data-d='1']").click()
