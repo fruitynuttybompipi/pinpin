@@ -96,6 +96,7 @@ input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color])
 </header>
 <section class="strip" id="filters" hidden aria-label="Filters">
   <input type="search" id="q" placeholder="Search notes…" aria-label="Search notes">
+  <div class="chips" id="fb" aria-label="Filter by brand"></div>
   <div class="chips" id="fl" aria-label="Filter by label"></div>
   <div class="chips" id="fp" aria-label="Filter by person"></div>
   <select id="fd" aria-label="Filter by due date">
@@ -424,7 +425,7 @@ function save(){if(REMOTE){if(base){dirty=true;clearTimeout(tSync);tSync=setTime
 // boards saved before Review became a default list get it once, before Done (deleting it later sticks)
 if(!REMOTE&&!S.hasReview){if(!S.cols.some(c=>/^review$/i.test(c.name.trim()))){const i=S.cols.findIndex(c=>c.done);S.cols.splice(i<0?S.cols.length:i,0,{id:uid(),name:'Review',cards:[],done:false,limit:0})}S.hasReview=true;save()}
 
-const U={view:'board',q:'',fl:new Set(),fp:new Set(),fd:'',showF:false,isNew:false,tried:false,arch:false,bell:false,lf:{person:'',type:'AL',half:'',from:'',to:'',reason:''},justPinned:null,renaming:null,menu:null,ed:null,calM:today()};
+const U={view:'board',q:'',fb:new Set(),fl:new Set(),fp:new Set(),fd:'',showF:false,isNew:false,tried:false,arch:false,bell:false,lf:{person:'',type:'AL',half:'',from:'',to:'',reason:''},justPinned:null,renaming:null,menu:null,ed:null,calM:today()};
 U.calM.setDate(1);
 
 /* ---------- helpers ---------- */
@@ -455,12 +456,13 @@ function match(k){
   if(isArch(k)!==U.arch)return false;
   const q=U.q.trim().toLowerCase();
   if(q&&!(k.title+' '+k.desc).toLowerCase().includes(q))return false;
+  if(U.fb.size&&!U.fb.has(k.brand||''))return false;
   if(U.fl.size&&!k.labels.some(l=>U.fl.has(l)))return false;
   if(U.fp.size&&!k.people.some(p=>U.fp.has(p)))return false;
   if(U.fd==='none')return!k.due;
   if(U.fd){if(!k.due)return false;const d=daysTo(k);return U.fd==='over'?d<0&&!colOf(k.id)?.done:d>=0&&d<=7}
   return true}
-const nFilters=()=>(U.q.trim()?1:0)+U.fl.size+U.fp.size+(U.fd?1:0)+(U.arch?1:0);
+const nFilters=()=>(U.q.trim()?1:0)+U.fb.size+U.fl.size+U.fp.size+(U.fd?1:0)+(U.arch?1:0);
 let tToast;function toast(t){const e=$('#toast');e.textContent=t;e.hidden=false;clearTimeout(tToast);tToast=setTimeout(()=>e.hidden=true,3200)}
 
 /* ---------- render ---------- */
@@ -547,7 +549,7 @@ function report(){
     l=>l.to>=tt&&(!U.fp.size||U.fp.has(l.person))).sort((a,b)=>a.from.localeCompare(b.from));
   if(lv.length){out.push('',`*ON LEAVE* (${lv.length})`);lv.forEach((l,i)=>{out.push(`${i+1}. ${pname(l.person)} · ${l.type} · ${lrange(l)} (${dtxt(ldays(l))})${l.from<=tt?' · on leave now':''}`)})}
   if(!all.length&&!lv.length)return'';
-  return [`📌 *DC Weekly Update* · ${DOW[t.getDay()]} ${t.getDate()} ${MONTH[t.getMonth()]} ${t.getFullYear()}${nFilters()?' (filtered)':''}`,...out].join('\n')}
+  return [`📌 *DC Weekly Update* · ${DOW[t.getDay()]} ${t.getDate()} ${MONTH[t.getMonth()]} ${t.getFullYear()}${nFilters()?` (filtered${U.fb.size?': '+[...U.fb].map(id=>brand(id)?.name).filter(Boolean).join(', '):''})`:''}`,...out].join('\n')}
 /* ---------- on leave ---------- */
 const LT={AL:'Annual leave',MC:'Medical leave'};
 // Selangor public holidays (federal + state). Sources: FMM 2027 schedule (PM's Dept), Selangor state announcements.
@@ -706,6 +708,7 @@ const renderView=()=>U.view==='board'?renderBoard():U.view==='cal'?renderCal():r
 let tView;const laterView=()=>{clearTimeout(tView);tView=setTimeout(renderView,150)};
 function renderFilters(){
   $('#farch').classList.toggle('on',U.arch);$('#farch').setAttribute('aria-pressed',U.arch);
+  $('#fb').innerHTML=S.brands.map(b=>`<button class="chip brand${U.fb.has(b.id)?' on':''}" style="--c:${esc(b.color)}" data-act="fb" data-id="${esc(b.id)}" aria-pressed="${U.fb.has(b.id)}">${esc(b.name)}</button>`).join('');
   $('#fl').innerHTML=S.labels.map(l=>`<button class="chip${U.fl.has(l.id)?' on':''}" style="--c:${esc(l.color)}" data-act="fl" data-id="${esc(l.id)}" aria-pressed="${U.fl.has(l.id)}">${labTxt(l)}</button>`).join('');
   $('#fp').innerHTML=S.people.map(p=>`<button class="chip${U.fp.has(p.id)?' on':''}" style="--c:${esc(p.color)}" data-act="fp" data-id="${esc(p.id)}" aria-pressed="${U.fp.has(p.id)}">${avaHTML(p)}${esc(p.name)}</button>`).join('')}
 function render(){
@@ -848,8 +851,8 @@ document.addEventListener('click',e=>{
     case'filt':U.showF=!U.showF;render();if(U.showF)$('#q').focus();break;
     case'settings':setD.innerHTML=setHTML();setD.showModal();showBackup();break;
     case'nosample':S.sample=false;save();render();break;
-    case'clearf':U.arch=false;U.q='';$('#q').value='';U.fl.clear();U.fp.clear();U.fd='';$('#fd').value='';render();break;
-    case'fl':case'fp':{const s=U[a];s.has(id)?s.delete(id):s.add(id);render();break}
+    case'clearf':U.arch=false;U.q='';$('#q').value='';U.fb.clear();U.fl.clear();U.fp.clear();U.fd='';$('#fd').value='';render();break;
+    case'fb':case'fl':case'fp':{const s=U[a];s.has(id)?s.delete(id):s.add(id);render();break}
     case'add':{const id=uid();S.cards[id]={id,title:'',desc:'',due:'',progress:0,color:NOTE[hash(id)%NOTE.length],labels:[],people:REMOTE&&!OWNER?[S.me]:[],comments:[],made:Date.now(),by:S.me};col.cards.push(id);setPos(col,id);U.isNew=true;openCard(id);break}
     case'pin':if(!k.title.trim()){toast('Give it a title first.');$('#et').focus();break}
       if(needs(k).length&&!b.dataset.armed){U.tried=true;updNeed();armed(b,'Pin anyway');$('.foot',dlg).scrollIntoView({block:'nearest'});break}U.isNew=false;U.justPinned=k.id;save();dlg.close();break;
@@ -884,7 +887,7 @@ document.addEventListener('click',e=>{
       if(!valid(s)){toast("That doesn't look like a PINPIN backup.");break}
       if(REMOTE){toast(`Added ${importBackup(s)} notes to the team board.`);setD.close();break}
       if(!armed(b,'Sure? This replaces the board'))break;
-      S=normalize(s);U.fl.clear();U.fp.clear();save();setD.close();toast('Board restored.');break}
+      S=normalize(s);U.fb.clear();U.fl.clear();U.fp.clear();save();setD.close();toast('Board restored.');break}
     case'reset':setD.close();askPin('Clear the board? Every note goes.',()=>{
       S.cards={};S.sample=false;S.cols=['Ideas','To do','Doing','Review','Done'].map(n=>({id:uid(),name:n,cards:[],done:n==='Done',limit:0}));save();render();toast('Fresh cork. Pin away.')});break;
     case'avedit':openAv(false);break;

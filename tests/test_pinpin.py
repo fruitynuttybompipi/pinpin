@@ -105,6 +105,9 @@ with sync_playwright() as p:
     pg.locator("#fl .chip", has_text="Brand A").click()
     assert pg.locator(".note:not(.hide)").count() == 1, "filter"
     pg.locator("[data-act=clearf]").click()
+    pg.locator("#fb .chip", has_text="Amway").click()
+    assert pg.locator(".note:not(.hide)").count() == 1 and pg.locator(".note:not(.hide)", has_text="Test note").count() == 1, "brand filter"
+    pg.locator("[data-act=clearf]").click()
 
     # persistence across reload
     pg.wait_for_timeout(400)
