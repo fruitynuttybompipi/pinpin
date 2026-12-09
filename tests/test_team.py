@@ -47,8 +47,11 @@ with sync_playwright() as p:
     pg.screenshot(path="/home/claude/shots4/pp-links.png")
     x = pg.locator("#links [data-act=unpin]").last; x.click(); x = pg.locator("#links [data-act=unpin]").last; x.click(); pg.wait_for_timeout(900)
     assert len(pg.evaluate("window.__db.pp_links")) == 1, "unpinned"
-    pg.locator("#links [data-act=lshut]").click(); assert pg.locator("#links").get_attribute("class").count("shut") == 1
-    pg.locator("#links [data-act=lshut]").click(); assert "shut" not in pg.locator("#links").get_attribute("class")
+    pg.locator("#links [data-act=lshut]").click(); pg.wait_for_timeout(150)
+    assert not pg.locator("#links").is_visible() and pg.locator("#pfab").is_visible(), "closed: round pin button instead of the panel"
+    pf, cc = pg.locator("#pfab").bounding_box(), pg.locator("#ccl").bounding_box(); assert pf["y"] + pf["height"] <= cc["y"], "above the calendar button"
+    pg.locator("#pfab").click(); pg.wait_for_timeout(150)
+    assert pg.locator("#links").is_visible() and not pg.locator("#pfab").is_visible(), "open again"
     pg.evaluate("window.__db.pp_links=[]; document.dispatchEvent(new Event('visibilitychange'))"); pg.wait_for_timeout(500)
     # a note a teammate added while this tab slept shows up when the tab comes back
     pg.evaluate("""window.__db.pp_cards.push({id:'00000000-0000-4000-8000-0000000000c9',list_id:'%s',title:'Made while asleep',descr:'',pos:0,progress:0,color:'',labels:[],people:[],brand:'',created_at:new Date().toISOString(),created_by:'%s',done_at:null,archived:false});

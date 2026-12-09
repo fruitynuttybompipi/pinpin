@@ -22,7 +22,7 @@ with sync_playwright() as p:
     pf, cc = pg.locator("#pfab").bounding_box(), pg.locator("#ccl").bounding_box()
     assert pf["y"] + pf["height"] <= cc["y"] and abs(pf["x"] - cc["x"]) < 2, "pin button sits above the calendar button"
     pg.locator("#pfab").click(); pg.wait_for_timeout(200)
-    assert pg.locator("#links").is_visible() and pg.locator("#pfab").get_attribute("aria-expanded") == "true"
+    assert pg.locator("#links").is_visible()
     pg.fill("#lu", "canva.com/brand"); pg.locator("#laddf button").click(); pg.wait_for_timeout(200)
     assert pg.locator("#links .lk").count() == 1
     pg.screenshot(path="/home/claude/shots4/m-pin-open.png")

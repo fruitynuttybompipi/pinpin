@@ -212,14 +212,10 @@ body.dragging,body.dragging *{cursor:grabbing!important}
 .ladd{display:flex;flex-direction:column;gap:8px;margin-top:20px;padding-top:16px;border-top:3px dashed rgba(0,0,0,.2)}
 .lempty+.ladd{margin-top:8px}
 .ladd input{min-width:0;font-family:var(--read)}
-.links.shut{flex-basis:48px}.links.shut .lbody{display:none}
-.links.shut .lhd{flex-direction:column-reverse;gap:10px;padding:8px 6px;border:0}
-.links.shut h2{writing-mode:vertical-rl}
-/* phones: a round pin button above the calendar one opens the pin board as a sheet */
-.fab.pfab{display:none}
+.links.shut{display:none}
+/* closed: a round pin button above the calendar one; on phones it opens as a sheet */
+.fab.pfab{bottom:calc(90px + env(safe-area-inset-bottom));background:var(--paper)}
 @media(max-width:600px){
-  .fab.pfab{display:grid;bottom:calc(90px + env(safe-area-inset-bottom));background:var(--paper)}
-  .links.shut{display:none}
   .links{position:fixed;left:12px;right:12px;bottom:calc(18px + env(safe-area-inset-bottom));z-index:45;max-height:70vh;margin:0}
 }
 </style>
@@ -341,7 +337,7 @@ dialog::backdrop{background:rgba(20,10,4,.6)}
 .fab{position:fixed;right:max(2vw,16px);bottom:calc(18px + env(safe-area-inset-bottom));z-index:40;display:grid;place-items:center;width:58px;height:58px;color:var(--ink);background:#ffe066;border:3px solid var(--line);border-radius:50%;box-shadow:4px 5px 0 rgba(0,0,0,.35);transition:transform .12s}
 .fab:hover{transform:translateY(-3px)}.fab:active{transform:translate(2px,3px);box-shadow:1px 2px 0 rgba(0,0,0,.35)}
 </style>
-<button class="fab pfab" id="pfab" data-act="lshut" aria-label="Open the pin board" aria-expanded="false"><span id="pficon"></span></button>
+<button class="fab pfab" id="pfab" data-act="lshut" aria-label="Open the pin board"><span id="pficon"></span></button>
 <a class="fab" id="ccl" href="https://fruitynuttybompipi.github.io/content-calendar/" target="_blank" rel="noopener" title="Content Calendar" aria-label="Content Calendar (opens in a new tab)"><span id="ccicon"></span></a>
 <style>
 .pet{position:fixed;left:0;bottom:calc(4px + env(safe-area-inset-bottom));z-index:41;margin:0;padding:0;line-height:0;border:0;background:none;cursor:pointer;filter:drop-shadow(3px 3px 0 rgba(0,0,0,.28))}
@@ -526,8 +522,8 @@ const phone=()=>matchMedia('(max-width:600px)').matches;
 let linksShut;try{linksShut=localStorage.getItem('pinpin.linksShut')}catch(e){}
 linksShut=phone()||linksShut==='1';// phones always start closed; desktop remembers
 const host=u=>{try{return new URL(u).hostname.replace(/^www\./,'')}catch(e){return u}};
-function renderLinks(){const el=$('#links'),n=S.links.length;el.classList.toggle('shut',linksShut);$('#pfab').setAttribute('aria-expanded',!linksShut);
-  el.innerHTML=`<div class="lhd"><h2>📌 Pin board${linksShut&&n?' · '+n:''}</h2><button class="btn ghosty sm" data-act="lshut" aria-expanded="${!linksShut}" aria-label="${linksShut?'Show':'Hide'} the pin board">${linksShut?'+':'–'}</button></div>
+function renderLinks(){const el=$('#links');el.classList.toggle('shut',linksShut);$('#pfab').hidden=!linksShut;
+  el.innerHTML=`<div class="lhd"><h2>📌 Pin board</h2><button class="btn ghosty sm" data-act="lshut" aria-expanded="${!linksShut}" aria-label="${linksShut?'Show':'Hide'} the pin board">${linksShut?'+':'–'}</button></div>
 <div class="lbody">${S.links.map(l=>`<div class="lk"><a href="${esc(l.url)}" target="_blank" rel="noopener noreferrer" title="${esc(l.url)}"><b>${esc(l.title||host(l.url))}</b><small>${esc(host(l.url))}</small></a><button class="btn ghosty sm" data-act="unpin" data-id="${esc(l.id)}" aria-label="Unpin ${esc(l.title||host(l.url))}">X</button></div>`).join('')
   ||'<p class="lempty">Pin the links the team keeps looking for: Drive folders, brand kits, logins.</p>'}
 <form class="ladd" id="laddf"><input id="lu" inputmode="url" autocomplete="off" placeholder="Paste a link" aria-label="Link to pin"><input id="lt" autocomplete="off" maxlength="80" placeholder="Name (optional)" aria-label="Name for the link"><button class="btn sm">Pin it</button></form></div>`}
@@ -882,7 +878,7 @@ document.addEventListener('click',e=>{
   switch(a){
     case'view':U.view=b.dataset.v;render();break;
     case'farch':U.arch=!U.arch;render();break;
-    case'lshut':linksShut=!linksShut;if(!phone())try{localStorage.setItem('pinpin.linksShut',linksShut?'1':'0')}catch(err){}renderLinks();(phone()&&linksShut?$('#pfab'):$('#links [data-act=lshut]')).focus();break;
+    case'lshut':linksShut=!linksShut;if(!phone())try{localStorage.setItem('pinpin.linksShut',linksShut?'1':'0')}catch(err){}renderLinks();(linksShut?$('#pfab'):$('#links [data-act=lshut]')).focus();break;
     case'unpin':if(!armed(b,'Sure?'))break;S.links=S.links.filter(l=>l.id!==id);save();renderLinks();break;
     case'bell':U.bell=!U.bell;render();break;
     case'alert':{seen.add(b.dataset.k);saveSeen();U.bell=false;const g=b.dataset.go;if(g==='copy'){render();$('#cbtn').click();break}
