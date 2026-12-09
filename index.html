@@ -295,7 +295,7 @@ dialog::backdrop{background:rgba(20,10,4,.6)}
 @keyframes needb{50%{outline-color:transparent}}
 .cm small,.hint{color:#6b5a4a;font-size:15px}
 .foot{display:flex;flex-wrap:wrap;justify-content:space-between;gap:10px;margin-top:22px}
-.srow{display:flex;align-items:center;gap:8px;margin-bottom:6px}.srow input:not([type]){flex:1}
+.srow{display:flex;align-items:center;gap:8px;margin-bottom:6px}.srow.acct{flex-wrap:wrap;justify-content:space-between;margin-bottom:12px}.srow.acct .hint{margin:0;flex:1;min-width:0;overflow-wrap:anywhere}.srow input:not([type]){flex:1}
 .me{display:flex;align-items:center;gap:4px;font-size:15px;white-space:nowrap}.me input{min-height:auto;width:18px;height:18px}
 .sadd{display:flex;gap:8px;margin-top:8px}.sadd input{flex:1}
 @media(max-width:600px){
@@ -765,7 +765,7 @@ function moveTo(k,to){const from=colOf(k.id);if(!to||from===to)return;touch(k);f
 /* ---------- settings ---------- */
 function setHTML(){const me=per(S.me);return `<button class="btn ghosty x" data-act="close" aria-label="Close">X</button><div class="dlgin">
 <h2 class="dh">Board settings</h2>
-${REMOTE?`<p class="hint">Signed in as ${esc(WHO.email||'')}${OWNER?' (owner)':''}. <button class="linkish" data-act="signout">Sign out</button></p>`:''}
+${REMOTE?`<div class="srow acct"><span class="hint">Signed in as <b>${esc(WHO.email||'')}</b>${OWNER?' (owner)':''}</span><button class="btn ghosty sm" data-act="signout">Sign out</button></div>`:''}
 <span class="lbl">Your avatar</span><div class="srow">${me?avaHTML(me):''}<button class="btn ghosty" data-act="avedit">${me?.avatar?'Edit my avatar':'Make my pixel avatar'}</button></div>
 <span class="lbl">People</span>${!OWNER?S.people.map(p=>`<div class="srow">${avaHTML(p)}<span>${esc(p.name)}</span></div>`).join(''):S.people.map(p=>`<div class="srow">${avaHTML(p)}<input data-pn="${esc(p.id)}" value="${esc(p.name)}" aria-label="Name">${REMOTE?`<input data-pe="${esc(p.id)}" type="email" value="${esc(p.email||'')}" aria-label="Company email">`:`<label class="me"><input type="radio" name="me" value="${esc(p.id)}"${p.id===S.me?' checked':''}>me</label>`}${bdayPick(p)}${p.id===S.me?'':`<button class="btn ghosty sm" data-act="delper" data-id="${esc(p.id)}" aria-label="Remove ${esc(p.name)}">X</button>`}</div>`).join('')}
 ${OWNER?`<form class="sadd${REMOTE?' two':''}" data-kind="per"><input placeholder="Add a person" aria-label="New person name">${REMOTE?`<input type="email" class="pe" placeholder="name@${esc(CFG.emailDomain||'company.com')}" aria-label="Their company email">`:''}<button class="btn">Add</button></form>`:''}
@@ -776,11 +776,11 @@ ${OWNER?'<form class="sadd" data-kind="brand"><input placeholder="Add a brand" a
 <form class="sadd" data-kind="lab">${iconSel('','')}<input placeholder="Add a label" aria-label="New label name"><button class="btn">Add</button></form>
 <span class="lbl">Board pets</span><label class="me"><input type="checkbox" id="petsOn"${petsOn()?' checked':''}> Let Oreo the cat and Kaya the corgi visit this board</label>${calmPets()?'<p class="hint">Reduce Motion is on for this device, so pets only come when you call them.</p>':''}<div class="row"><button class="btn" data-act="callpet">Call a pet</button></div>
 ${REMOTE&&OWNER?'<span class="lbl">Daily backup</span><p class="hint" id="bkup">Checking the last backup…</p>':''}
-<span class="lbl">Backup</span><p class="hint">${REMOTE?'The team board is saved online. Copy backup saves what you can see.':'Your board lives in this browser only. Copy a backup now and then; paste it here or load the file to restore.'}</p>
+${!REMOTE||OWNER?`<span class="lbl">Backup</span><p class="hint">${REMOTE?'The team board is saved online. Copy backup saves what you can see.':'Your board lives in this browser only. Copy a backup now and then; paste it here or load the file to restore.'}</p>
 <div class="row"><button class="btn" data-act="copy">Copy backup</button>${!REMOTE||OWNER?'<label class="btn ghosty">Load file<input type="file" id="rf" accept=".json,.txt,application/json" hidden></label>':''}</div>
 ${!REMOTE||OWNER?`<textarea id="rt" rows="3" placeholder="…or paste a backup here" aria-label="Paste a backup"></textarea>
 <div class="row"><button class="btn ghosty" data-act="restore">${REMOTE?'Add backup to team board':'Restore backup'}</button>${REMOTE?'':'<button class="btn danger" data-act="reset">Clear the board</button>'}</div>
-${REMOTE?'<p class="hint">Adds the notes, labels and leave from a PINPIN backup (like the one from your old single-device board). People are matched by name.</p>':''}`:''}</div>`}
+${REMOTE?'<p class="hint">Adds the notes, labels and leave from a PINPIN backup (like the one from your old single-device board). People are matched by name.</p>':''}`:''}`:''}</div>`}
 setD.addEventListener('close',()=>{render();if(dlg.open&&S.cards[U.ed])rerender(dlg,edHTML)});// new labels show in an open note
 // two-click confirm: first click arms the button, second does it
 // owner PIN before anything that bins a lot at once. Only its SHA-256 ships, never the digits.

@@ -54,6 +54,8 @@ with sync_playwright() as p:
     # owner sees when the nightly backup last ran
     pg.evaluate("document.querySelector('#avD').close()"); pg.locator("#setbtn").click(); pg.wait_for_timeout(200)
     assert "Last backup:" in pg.locator("#bkup").inner_text(), pg.locator("#bkup").inner_text()
+    assert pg.locator("#set [data-act=copy]").count() == 1 and pg.locator("#set button[data-act=signout]").is_visible(), "owner: backup and sign out"
+    pg.screenshot(path="/home/claude/shots4/pp-set-owner.png")
     pg.locator("#set [data-act=close]").first.click()
     pg.evaluate("openAv(true)")
     # first visit: pick a pixel avatar, saved through pp_set_avatar
@@ -115,6 +117,8 @@ with sync_playwright() as p:
     pg.locator("[data-act=view][data-v=board]").click()
     pg.locator("#setbtn").click()
     assert pg.locator("#bkup").count() == 0, "backup time is owner-only"
+    assert pg.locator("#set [data-act=copy]").count() == 0 and "Backup" not in pg.locator("#set").inner_text(), "backup is owner-only"
+    assert pg.locator("#set button[data-act=signout]").is_visible(), "everyone can sign out"
     assert pg.locator("#set input[data-pn]").count() == 0 and pg.locator("#set .sadd[data-kind=per]").count() == 0, "member can't edit people"
     pg.locator("#set [data-act=close]").first.click()
     assert pg.locator("[data-act=cmenu]").count() == 0 and pg.locator("[data-act=addcol]").count() == 0, "member can't add or edit lists"
