@@ -10,7 +10,7 @@ db = {"pp_members": [{"id": O, "name": "CC", "email": "cc@dcstudio.my", "color":
       "pp_labels": [], "pp_lists": [{"id": L[0], "name": "To do", "pos": 0, "is_done": False, "wip_limit": 0},
       {"id": L[1], "name": "Doing", "pos": 1, "is_done": False, "wip_limit": 0}, {"id": L[2], "name": "Done", "pos": 2, "is_done": True, "wip_limit": 0}],
       "pp_cards": [], "pp_leave": [], "pp_comments": [], "pp_backup": [{"at": "2026-12-07T18:30:05Z", "changed": True}],
-      "pp_brands": [{"id": "b0000000-0000-0000-0000-000000000001", "name": "DINYAN", "color": "#ffa94d", "created_at": "2026-01-01T00:00:00Z"}]}
+      "pp_brands": [{"id": "b0000000-0000-0000-0000-000000000001", "name": "DINYAN", "color": "#ffa94d", "created_at": "2026-01-01T00:00:00Z"}], "pp_links": []}
 errors = []
 
 def page(p, who):
@@ -33,6 +33,23 @@ with sync_playwright() as p:
     pg = page(b, {"id": O, "email": "cc@dcstudio.my", "owner": True, "name": "CC"})
     assert pg.locator("#gate").is_hidden(), pg.locator("#gmsg").inner_text()
     assert pg.locator(".col").count() == 3, "lists loaded"
+    # pin board: pin a link (scheme added), it reaches the database, and unpins with a second click
+    pg.evaluate("document.querySelector('#avD').open&&document.querySelector('#avD').close()")
+    pg.fill("#lu", "drive.google.com/drive/folders/brandkit"); pg.fill("#lt", "Brand kit"); pg.locator("#laddf button").click(); pg.wait_for_timeout(900)
+    rows = pg.evaluate("window.__db.pp_links")
+    assert len(rows) == 1 and rows[0]["url"] == "https://drive.google.com/drive/folders/brandkit" and rows[0]["title"] == "Brand kit", rows
+    lk = pg.locator("#links .lk a").first
+    assert lk.get_attribute("target") == "_blank" and "Brand kit" in lk.inner_text() and "drive.google.com" in lk.inner_text()
+    pg.fill("#lu", "not a link"); pg.locator("#laddf button").click(); pg.wait_for_timeout(200)
+    assert pg.locator("#links .lk").count() == 1, "rejects non-links"
+    pg.evaluate("window.__db.pp_links.push({id:'00000000-0000-4000-8000-0000000000e1',title:'',url:'https://canva.com/x',pos:5,created_at:new Date().toISOString()});document.dispatchEvent(new Event('visibilitychange'))"); pg.wait_for_timeout(500)
+    assert pg.locator("#links .lk").count() == 2 and "canva.com" in pg.locator("#links .lk").nth(1).inner_text(), "teammate's link shows, named by its site"
+    pg.screenshot(path="/home/claude/shots4/pp-links.png")
+    x = pg.locator("#links [data-act=unpin]").last; x.click(); x = pg.locator("#links [data-act=unpin]").last; x.click(); pg.wait_for_timeout(900)
+    assert len(pg.evaluate("window.__db.pp_links")) == 1, "unpinned"
+    pg.locator("#links [data-act=lshut]").click(); assert pg.locator("#links").get_attribute("class").count("shut") == 1
+    pg.locator("#links [data-act=lshut]").click(); assert "shut" not in pg.locator("#links").get_attribute("class")
+    pg.evaluate("window.__db.pp_links=[]; document.dispatchEvent(new Event('visibilitychange'))"); pg.wait_for_timeout(500)
     # a note a teammate added while this tab slept shows up when the tab comes back
     pg.evaluate("""window.__db.pp_cards.push({id:'00000000-0000-4000-8000-0000000000c9',list_id:'%s',title:'Made while asleep',descr:'',pos:0,progress:0,color:'',labels:[],people:[],brand:'',created_at:new Date().toISOString(),created_by:'%s',done_at:null,archived:false});
       document.dispatchEvent(new Event('visibilitychange'))""" % (L[0], O)); pg.wait_for_timeout(500)

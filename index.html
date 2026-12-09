@@ -195,8 +195,33 @@ body.dragging,body.dragging *{cursor:grabbing!important}
   .addcol{margin-top:0}
   body.dragging .board{scroll-snap-type:none}
 }
+/* pin board: the team's useful links, on the right of the board */
+.bwrap{flex:1;min-height:0;display:flex}.bwrap>.board{min-width:0}
+.links{flex:0 0 260px;align-self:flex-start;max-height:calc(100% - 54px);display:flex;flex-direction:column;margin:28px max(2vw,14px) 0 0;color:var(--ink);background:var(--paper);box-shadow:var(--px),6px 7px 0 1px rgba(0,0,0,.28)}
+.lhd{display:flex;align-items:center;gap:6px;padding:8px 6px 8px 10px;border-bottom:3px solid var(--line);background:#ffe066}
+.lhd h2{flex:1;margin:0;font:11px/1.5 "Press Start 2P",monospace}
+.lhd .btn{min-width:34px;padding:4px 8px}
+.lbody{flex:1;min-height:0;overflow:auto;padding:12px 10px}
+.lk{display:flex;align-items:center;gap:6px;margin-bottom:10px}
+.lk a{flex:1;min-width:0;display:block;padding:7px 10px;color:var(--ink);text-decoration:none;background:#fff;box-shadow:var(--px)}
+.lk a:hover,.lk a:focus-visible{background:#ffe066}
+.lk b,.lk small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-family:var(--read)}
+.lk b{font-size:15px;font-weight:600}.lk small{font-size:12.5px;color:rgba(29,18,10,.62)}
+.lk .btn{flex:none;padding:4px 7px;min-width:30px}
+.lempty{margin:0 0 12px;font:14px/1.4 var(--read);color:rgba(29,18,10,.7)}
+.ladd{display:flex;flex-direction:column;gap:6px;padding-top:10px;border-top:3px dashed rgba(0,0,0,.2)}
+.ladd input{min-width:0;font-family:var(--read)}
+.links.shut{flex-basis:48px}.links.shut .lbody{display:none}
+.links.shut .lhd{flex-direction:column-reverse;gap:10px;padding:8px 6px;border:0}
+.links.shut h2{writing-mode:vertical-rl}
+@media(max-width:600px){
+  .bwrap{flex-direction:column}
+  .links,.links.shut{flex:0 0 auto;align-self:stretch;max-height:45vh;margin:0 14px 12px}
+  .links.shut .lhd{flex-direction:row}.links.shut h2{writing-mode:horizontal-tb}
+  .lbody{padding-bottom:72px}/* clear of the round calendar button */
+}
 </style>
-<section class="board" id="board" aria-label="Board"></section>
+<div class="bwrap" id="bwrap"><section class="board" id="board" aria-label="Board"></section><aside class="links" id="links" aria-label="Pin board: useful links"></aside></div>
 
 <style>
 .cal{flex:1;min-height:0;overflow:auto;padding:22px max(2vw,14px) 30px}
@@ -399,7 +424,7 @@ function seed(){
     c('Renew the domain names',{color:NOTE[2],due:plus(9),labels:[L[3].id]}),
     c('Set up the PINPIN board',{color:NOTE[2],progress:100,labels:[L[3].id],people:[me]})
   ],id=k.map(x=>x.id),col=(name,cards,o={})=>({id:uid(),name,cards,done:false,limit:0,...o});
-  return {v:1,sample:true,leave:[],me,people:[{id:me,name:'Me',color:PAL[4]}],labels:L,brands:newBrands(),cards:Object.fromEntries(k.map(x=>[x.id,x])),
+  return {v:1,sample:true,leave:[],links:[],me,people:[{id:me,name:'Me',color:PAL[4]}],labels:L,brands:newBrands(),cards:Object.fromEntries(k.map(x=>[x.id,x])),
     cols:[col('Ideas',[id[0],id[1]]),col('To do',[id[2],id[3],id[5]]),col('Doing',[id[4]],{limit:3}),col('Review',[]),col('Done',[id[6]],{done:true})]};
 }
 const valid=s=>!!(s&&Array.isArray(s.cols)&&s.cols.every(c=>c&&c.id&&Array.isArray(c.cards))&&s.cards&&typeof s.cards==='object'&&Array.isArray(s.labels)&&Array.isArray(s.people));
@@ -411,6 +436,7 @@ function normalize(s){
   for(const k of Object.values(s.cards))if(!s.brands.some(b=>b.id===k.brand))k.brand='';
   const seen=new Set();
   for(const c of s.cols){c.name=String(c.name??'List');c.limit=Math.max(0,+c.limit||0);c.done=!!c.done;c.cards=c.cards.filter(id=>s.cards[id]&&!seen.has(id)&&seen.add(id))}
+  s.links=(Array.isArray(s.links)?s.links:[]).filter(l=>l&&/^https?:\/\//i.test(l.url)).map(l=>({id:String(l.id||uid()),title:String(l.title||''),url:String(l.url)}));
   if(!s.people.length)s.people.push({id:uid(),name:'Me',color:PAL[4]});
   if(!s.people.some(p=>p.id===s.me))s.me=s.people[0].id;
   const okd=d=>/^\d{4}-\d\d-\d\d$/.test(d);
@@ -418,7 +444,7 @@ function normalize(s){
   return s;
 }
 let S;try{S=JSON.parse(localStorage.getItem(KEY))}catch(e){}
-if(REMOTE){S={v:1,sample:false,leave:[],me:null,people:[],labels:[],brands:[],cards:{},cols:[]}}
+if(REMOTE){S={v:1,sample:false,leave:[],me:null,people:[],labels:[],brands:[],links:[],cards:{},cols:[]}}
 else S=valid(S)?normalize(S):seed();
 let tSave;
 function save(){if(REMOTE){if(base){dirty=true;clearTimeout(tSync);tSync=setTimeout(sync,400)}return}
@@ -493,7 +519,15 @@ ${U.menu===c.id?menuHTML(c):''}`:''}</div>
 <div class="cbody" data-col="${esc(c.id)}">${ks.map(k=>noteHTML(k,c)).join('')}${anyShown?'':`<p class="empty">${pinSvg('empty',28)}<br>${live||U.arch?'Nothing here matches the filter.':EMPTY[hash(c.id)%EMPTY.length]}</p>`}</div>
 <button class="btn ghosty addn" data-act="add">+ Note</button>
 </section>`}
-function renderBoard(){
+let linksShut;try{linksShut=localStorage.getItem('pinpin.linksShut')}catch(e){}
+linksShut=linksShut?linksShut==='1':matchMedia('(max-width:600px)').matches;// phones start folded
+const host=u=>{try{return new URL(u).hostname.replace(/^www\./,'')}catch(e){return u}};
+function renderLinks(){const el=$('#links'),n=S.links.length;el.classList.toggle('shut',linksShut);
+  el.innerHTML=`<div class="lhd"><h2>📌 Pin board${linksShut&&n?' · '+n:''}</h2><button class="btn ghosty sm" data-act="lshut" aria-expanded="${!linksShut}" aria-label="${linksShut?'Show':'Hide'} the pin board">${linksShut?'+':'–'}</button></div>
+<div class="lbody">${S.links.map(l=>`<div class="lk"><a href="${esc(l.url)}" target="_blank" rel="noopener noreferrer" title="${esc(l.url)}"><b>${esc(l.title||host(l.url))}</b><small>${esc(host(l.url))}</small></a><button class="btn ghosty sm" data-act="unpin" data-id="${esc(l.id)}" aria-label="Unpin ${esc(l.title||host(l.url))}">X</button></div>`).join('')
+  ||'<p class="lempty">Pin the links the team keeps looking for: Drive folders, brand kits, logins.</p>'}
+<form class="ladd" id="laddf"><input id="lu" inputmode="url" autocomplete="off" placeholder="Paste a link" aria-label="Link to pin"><input id="lt" autocomplete="off" maxlength="80" placeholder="Name (optional)" aria-label="Name for the link"><button class="btn sm">Pin it</button></form></div>`}
+function renderBoard(){renderLinks();
   const ys={};$$('.cbody',board).forEach(b=>ys[b.dataset.col]=b.scrollTop);
   board.innerHTML=S.cols.map(colHTML).join('')+(OWNER?'<button class="addcol" data-act="addcol">+ New list</button>':'');// lists are the owner's to shape
   $$('.cbody',board).forEach(b=>b.scrollTop=ys[b.dataset.col]||0);
@@ -720,7 +754,7 @@ function renderFilters(){
   $('#fl').innerHTML=S.labels.map(l=>`<button class="chip${U.fl.has(l.id)?' on':''}" style="--c:${esc(l.color)}" data-act="fl" data-id="${esc(l.id)}" aria-pressed="${U.fl.has(l.id)}">${labTxt(l)}</button>`).join('');
   $('#fp').innerHTML=S.people.map(p=>`<button class="chip${U.fp.has(p.id)?' on':''}" style="--c:${esc(p.color)}" data-act="fp" data-id="${esc(p.id)}" aria-pressed="${U.fp.has(p.id)}">${avaHTML(p)}${esc(p.name)}</button>`).join('')}
 function render(){
-  board.hidden=$('#jump').hidden=U.view!=='board';$('#cal').hidden=U.view!=='cal';$('#leave').hidden=U.view!=='leave';$('#apop').hidden=!U.bell;$('#abtn').classList.toggle('on',U.bell);$('#abtn').setAttribute('aria-expanded',U.bell);if(U.bell)renderAlerts();renderRemind();updBell();
+  $('#bwrap').hidden=board.hidden=$('#jump').hidden=U.view!=='board';$('#cal').hidden=U.view!=='cal';$('#leave').hidden=U.view!=='leave';$('#apop').hidden=!U.bell;$('#abtn').classList.toggle('on',U.bell);$('#abtn').setAttribute('aria-expanded',U.bell);if(U.bell)renderAlerts();renderRemind();updBell();
   $$('[data-act=view]').forEach(b=>{b.classList.toggle('on',b.dataset.v===U.view);b.setAttribute('aria-pressed',b.dataset.v===U.view)});
   $('#fbtn').classList.toggle('on',U.showF);$('#fbtn').setAttribute('aria-expanded',U.showF);
   $('#fn').textContent=nFilters()?'·'+nFilters():'';
@@ -844,6 +878,8 @@ document.addEventListener('click',e=>{
   switch(a){
     case'view':U.view=b.dataset.v;render();break;
     case'farch':U.arch=!U.arch;render();break;
+    case'lshut':linksShut=!linksShut;try{localStorage.setItem('pinpin.linksShut',linksShut?'1':'0')}catch(err){}renderLinks();$('#links [data-act=lshut]').focus();break;
+    case'unpin':if(!armed(b,'Sure?'))break;S.links=S.links.filter(l=>l.id!==id);save();renderLinks();break;
     case'bell':U.bell=!U.bell;render();break;
     case'alert':{seen.add(b.dataset.k);saveSeen();U.bell=false;const g=b.dataset.go;if(g==='copy'){render();$('#cbtn').click();break}
       if(g==='leave'||g==='board')U.view=g;else openCard(g);render();break}
@@ -934,6 +970,9 @@ document.addEventListener('change',e=>{
 });
 document.addEventListener('submit',e=>{
   e.preventDefault();const f=e.target;
+  if(f.id==='laddf'){let u=$('#lu').value.trim();if(!u)return;if(!/^https?:\/\//i.test(u))u='https://'+u;
+    try{const x=new URL(u);if(!x.hostname.includes('.'))throw 0}catch(err){toast("That doesn't look like a link.");return}
+    S.links.push({id:uid(),title:$('#lt').value.trim().slice(0,80),url:u});save();renderLinks();$('#lu').focus();toast('Pinned');return}
   if(f.id==='lform'){const F=U.lf,bad=m=>{toast(m)};
     if(!per(F.person))return bad('Pick who is taking leave.');if(!F.from||!F.to)return bad('Pick the From and To dates.');
     if(F.to<F.from)return bad('To date is before From date.');const n=ldays(F);if(!n)return bad(noDays(F.from,F.half?F.from:F.to)+'.');
@@ -1008,12 +1047,13 @@ function celebrate(el){
 }
 
 /* ---------- team mode: Supabase sync ---------- */
-const TBL={members:'pp_members',labels:'pp_labels',lists:'pp_lists',cards:'pp_cards',leave:'pp_leave',comments:'pp_comments',brands:'pp_brands'};
+const TBL={members:'pp_members',labels:'pp_labels',lists:'pp_lists',cards:'pp_cards',leave:'pp_leave',comments:'pp_comments',brands:'pp_brands',links:'pp_links'};
 // the board as database rows; sync() sends only rows that changed since the last load
 function rows(){return{
   members:S.people.map(p=>({id:p.id,name:p.name,email:p.email||'',color:p.color,is_owner:!!p.owner,bday:p.bday||null})),
   labels:S.labels.map(l=>({id:l.id,name:l.name,color:l.color,icon:l.icon||''})),
   brands:S.brands.map(b=>({id:b.id,name:b.name,color:b.color})),
+  links:S.links.map((l,i)=>({id:l.id,title:l.title,url:l.url,pos:i})),
   lists:S.cols.map((c,i)=>({id:c.id,name:c.name,pos:i,is_done:c.done,wip_limit:c.limit})),
   cards:S.cols.flatMap(c=>c.cards.map(id=>S.cards[id]).filter(Boolean).map(k=>({id:k.id,list_id:c.id,pos:k.pos??0,title:k.title,descr:k.desc,due:k.due||null,progress:k.progress,color:k.color,labels:k.labels,people:k.people,brand:k.brand||null}))),
   leave:S.leave.map(l=>({id:l.id,member:l.person,type:l.type,half:l.half||'',date_from:l.from,date_to:l.to,reason:l.reason||''})),
@@ -1028,9 +1068,9 @@ async function sync(){
       return{up:now[t].filter(r=>old.get(r.id)!==JSON.stringify(r)),del:[...old.keys()].filter(id=>!ids.has(id))}};
     const d={},run=async q=>{const{error}=await q;if(error)throw error};
     for(const t in TBL)d[t]=diff(t);
-    for(const t of ['members','labels','brands','lists','cards','leave'])if(d[t].up.length)await run(sb.from(TBL[t]).upsert(d[t].up));
+    for(const t of ['members','labels','brands','links','lists','cards','leave'])if(d[t].up.length)await run(sb.from(TBL[t]).upsert(d[t].up));
     if(d.comments.up.length)await run(sb.from(TBL.comments).insert(d.comments.up));
-    for(const t of ['leave','cards','lists','labels','brands','members'])if(d[t].del.length)await run(sb.from(TBL[t]).delete().in('id',d[t].del));
+    for(const t of ['links','leave','cards','lists','labels','brands','members'])if(d[t].del.length)await run(sb.from(TBL[t]).delete().in('id',d[t].del));
     base=now;
   }catch(e){failed=true;toast(friendly(e))}
   syncing=false;
@@ -1042,9 +1082,10 @@ async function pull(){
   const res=await Promise.all(Object.values(TBL).map(t=>sb.from(t).select('*')));
   const bad=res.find(r=>r.error);if(bad){gate(`Couldn't load the board: ${bad.error.message}`,false,true);return false}
   if(dirty||syncing){pullWanted=true;return true}// local edits still on their way: load again after
-  const[m,lb,l,c,lv,cm,br]=res.map(r=>r.data),ts=x=>x?Date.parse(x):null;
+  const[m,lb,l,c,lv,cm,br,lk]=res.map(r=>r.data),ts=x=>x?Date.parse(x):null;
   S.people=m.sort((a,b)=>a.created_at.localeCompare(b.created_at)).map(x=>({id:x.id,name:x.name,email:x.email,color:x.color,owner:x.is_owner,avatar:x.avatar||'',bday:x.bday||''}));
   S.labels=lb.map(x=>({id:x.id,name:x.name,color:x.color,icon:x.icon||''}));
+  S.links=lk.sort((a,b)=>a.pos-b.pos).map(x=>({id:x.id,title:x.title,url:x.url}));
   S.brands=br.sort((a,b)=>a.created_at.localeCompare(b.created_at)).map(x=>({id:x.id,name:x.name,color:x.color}));
   S.cards=Object.fromEntries(c.map(x=>[x.id,{id:x.id,title:x.title,desc:x.descr,due:x.due||'',progress:x.progress,color:x.color,labels:x.labels||[],people:x.people||[],brand:x.brand||'',comments:[],
     made:ts(x.created_at),by:x.created_by,pos:x.pos,doneAt:ts(x.done_at),archived:x.archived,act:x.act,actBy:x.act_by,actAt:ts(x.act_at)}]));
