@@ -215,7 +215,19 @@ body.dragging,body.dragging *{cursor:grabbing!important}
 .links.shut{display:none}
 /* closed: a round pin button above the calendar one; on phones it opens as a sheet */
 .fab.pfab{bottom:calc(90px + env(safe-area-inset-bottom));background:var(--paper)}
+/* motion: the board drops in like pinned paper, links pop on and fall off, the pin button bounces in */
+.links:not(.shut){animation:pbIn .45s steps(6) backwards;transform-origin:50% 0}
+@keyframes pbIn{0%{transform:translateY(-36px) rotate(-5deg);opacity:0}60%{transform:translateY(5px) rotate(1.5deg);opacity:1}}
+.fab.pfab:not([hidden]){animation:pfIn .5s steps(5) backwards}
+@keyframes pfIn{0%{transform:translateY(-50px) scale(.6);opacity:0}60%{transform:translateY(4px) scale(1.1,.88)}}
+.fab.pfab:hover #pficon{display:block;animation:bonk .5s steps(4)}
+.lk.fresh{animation:lkIn .5s steps(5) backwards}
+@keyframes lkIn{0%{transform:translateY(-22px) rotate(-8deg) scale(.85);opacity:0}60%{transform:translateY(3px) rotate(2deg)}}
+.lk a{transition:transform .12s steps(2),box-shadow .12s steps(2)}
+.lk a:hover{transform:translate(-2px,-2px) rotate(-.6deg);box-shadow:var(--px),4px 4px 0 rgba(0,0,0,.25)}
 @media(max-width:600px){
+  .links:not(.shut){animation-name:pbUp}
+  @keyframes pbUp{0%{transform:translateY(110%)}70%{transform:translateY(-8px)}}
   .links{position:fixed;left:12px;right:12px;bottom:calc(18px + env(safe-area-inset-bottom));z-index:45;max-height:70vh;margin:0}
 }
 </style>
@@ -524,9 +536,9 @@ linksShut=phone()||linksShut==='1';// phones always start closed; desktop rememb
 const host=u=>{try{return new URL(u).hostname.replace(/^www\./,'')}catch(e){return u}};
 function renderLinks(){const el=$('#links');el.classList.toggle('shut',linksShut);$('#pfab').hidden=!linksShut;
   el.innerHTML=`<div class="lhd"><h2>📌 Pin board</h2><button class="btn ghosty sm" data-act="lshut" aria-expanded="${!linksShut}" aria-label="${linksShut?'Show':'Hide'} the pin board">${linksShut?'+':'–'}</button></div>
-<div class="lbody">${S.links.map(l=>`<div class="lk"><a href="${esc(l.url)}" target="_blank" rel="noopener noreferrer" title="${esc(l.url)}"><b>${esc(l.title||host(l.url))}</b><small>${esc(host(l.url))}</small></a><button class="btn ghosty sm" data-act="unpin" data-id="${esc(l.id)}" aria-label="Unpin ${esc(l.title||host(l.url))}">X</button></div>`).join('')
+<div class="lbody">${S.links.map(l=>`<div class="lk${l.id===U.newLink?' fresh':''}" data-lk="${esc(l.id)}"><a href="${esc(l.url)}" target="_blank" rel="noopener noreferrer" title="${esc(l.url)}"><b>${esc(l.title||host(l.url))}</b><small>${esc(host(l.url))}</small></a><button class="btn ghosty sm" data-act="unpin" data-id="${esc(l.id)}" aria-label="Unpin ${esc(l.title||host(l.url))}">X</button></div>`).join('')
   ||'<p class="lempty">Pin the links the team keeps looking for: Drive folders, brand kits, logins.</p>'}
-<form class="ladd" id="laddf"><input id="lu" inputmode="url" autocomplete="off" placeholder="Paste a link" aria-label="Link to pin"><input id="lt" autocomplete="off" maxlength="80" placeholder="Name (optional)" aria-label="Name for the link"><button class="btn sm">Pin it</button></form></div>`}
+<form class="ladd" id="laddf"><input id="lu" inputmode="url" autocomplete="off" placeholder="Paste a link" aria-label="Link to pin"><input id="lt" autocomplete="off" maxlength="80" placeholder="Name (optional)" aria-label="Name for the link"><button class="btn sm">Pin it</button></form></div>`;U.newLink=null}
 function renderBoard(){renderLinks();
   const ys={};$$('.cbody',board).forEach(b=>ys[b.dataset.col]=b.scrollTop);
   board.innerHTML=S.cols.map(colHTML).join('')+(OWNER?'<button class="addcol" data-act="addcol">+ New list</button>':'');// lists are the owner's to shape
@@ -879,7 +891,8 @@ document.addEventListener('click',e=>{
     case'view':U.view=b.dataset.v;render();break;
     case'farch':U.arch=!U.arch;render();break;
     case'lshut':linksShut=!linksShut;if(!phone())try{localStorage.setItem('pinpin.linksShut',linksShut?'1':'0')}catch(err){}renderLinks();(linksShut?$('#pfab'):$('#links [data-act=lshut]')).focus();break;
-    case'unpin':if(!armed(b,'Sure?'))break;S.links=S.links.filter(l=>l.id!==id);save();renderLinks();break;
+    case'unpin':{if(!armed(b,'Sure?'))break;const gone=()=>{S.links=S.links.filter(l=>l.id!==id);save();renderLinks()},row=b.closest('.lk');
+      if(calmPets()||!row.animate)gone();else{b.disabled=true;row.animate([{transform:'none'},{transform:'translate(8px,26px) rotate(24deg)',opacity:0}],{duration:420,easing:'steps(6)'}).onfinish=gone}break}
     case'bell':U.bell=!U.bell;render();break;
     case'alert':{seen.add(b.dataset.k);saveSeen();U.bell=false;const g=b.dataset.go;if(g==='copy'){render();$('#cbtn').click();break}
       if(g==='leave'||g==='board')U.view=g;else openCard(g);render();break}
@@ -972,7 +985,7 @@ document.addEventListener('submit',e=>{
   e.preventDefault();const f=e.target;
   if(f.id==='laddf'){let u=$('#lu').value.trim();if(!u)return;if(!/^https?:\/\//i.test(u))u='https://'+u;
     try{const x=new URL(u);if(!x.hostname.includes('.'))throw 0}catch(err){toast("That doesn't look like a link.");return}
-    S.links.push({id:uid(),title:$('#lt').value.trim().slice(0,80),url:u});save();renderLinks();$('#lu').focus();toast('Pinned');return}
+    {const id=uid();S.links.push({id,title:$('#lt').value.trim().slice(0,80),url:u});U.newLink=id}save();renderLinks();$('#lu').focus();toast('Pinned');return}
   if(f.id==='lform'){const F=U.lf,bad=m=>{toast(m)};
     if(!per(F.person))return bad('Pick who is taking leave.');if(!F.from||!F.to)return bad('Pick the From and To dates.');
     if(F.to<F.from)return bad('To date is before From date.');const n=ldays(F);if(!n)return bad(noDays(F.from,F.half?F.from:F.to)+'.');
