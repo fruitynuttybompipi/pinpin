@@ -208,6 +208,12 @@ body.dragging,body.dragging *{cursor:grabbing!important}
 .lk b,.lk small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-family:var(--read)}
 .lk b{font-size:15px;font-weight:600}.lk small{font-size:12.5px;color:rgba(29,18,10,.62)}
 .lk .btn{flex:none;padding:4px 7px;min-width:30px}
+.lk.editing{display:block;padding:8px;background:#fff;box-shadow:var(--px)}
+.ledit{display:flex;flex-direction:column;gap:6px}.ledit input,.ledit select,.ladd select{min-width:0;font-family:var(--read)}
+.lrow{display:flex;flex-wrap:wrap;align-items:center;gap:5px}.lrow .sp{flex:1}
+.lgrp{display:flex;align-items:center;gap:7px;margin:14px 0 8px;font:10px/1.4 "Press Start 2P",monospace}
+.lgrp::before{content:"";width:12px;height:12px;flex:none;background:var(--c);box-shadow:0 0 0 2px var(--line)}
+.lbody>.lgrp:first-child{margin-top:2px}
 .lempty{margin:0 0 12px;font:14px/1.4 var(--read);color:rgba(29,18,10,.7)}
 .ladd{display:flex;flex-direction:column;gap:8px;margin-top:20px;padding-top:16px;border-top:3px dashed rgba(0,0,0,.2)}
 .lempty+.ladd{margin-top:8px}
@@ -415,6 +421,9 @@ const ICON={
   clip:px(['..kkkk..','kkk..kkk','k......k','k.kkkk.k','k......k','k.kkkk.k','k......k','k.kkk..k','k......k','kkkkkkkk'],K,14),
   clock:px(['kk.....kk','k.kkkkk.k','.k.....k.','k...k...k','k...k...k','k...kkk.k','k.......k','.k.....k.','..kkkkk..','k.......k'],K,18),
   fire:px(['...r...','..rr...','..rrr.r','.rryrrr','.ryyyrr','rryyyyr','rryyyyr','.ryyyr.','..rrr..'],{r:'#ff4d4d',y:'#ffd43b'},16),
+  pen:px(['......kk','.....kkk','....kkk.','...kkk..','..kkk...','.kkk....','kk......','k.......'],K,14),
+  up:px(['...k...','..kkk..','.kkkkk.','kkkkkkk','..kkk..','..kkk..','..kkk..'],K,14),
+  down:px(['..kkk..','..kkk..','..kkk..','kkkkkkk','.kkkkk.','..kkk..','...k...'],K,14),
   funnel:px(['kkkkkkkkk','.kkkkkkk.','..kkkkk..','...kkk...','...kkk...','...kkk...','...kk....','...k.....'],K,14)
 };
 
@@ -447,7 +456,7 @@ function normalize(s){
   for(const k of Object.values(s.cards))if(!s.brands.some(b=>b.id===k.brand))k.brand='';
   const seen=new Set();
   for(const c of s.cols){c.name=String(c.name??'List');c.limit=Math.max(0,+c.limit||0);c.done=!!c.done;c.cards=c.cards.filter(id=>s.cards[id]&&!seen.has(id)&&seen.add(id))}
-  s.links=(Array.isArray(s.links)?s.links:[]).filter(l=>l&&/^https?:\/\//i.test(l.url)).map(l=>({id:String(l.id||uid()),title:String(l.title||''),url:String(l.url)}));
+  s.links=(Array.isArray(s.links)?s.links:[]).filter(l=>l&&/^https?:\/\//i.test(l.url)).map(l=>({id:String(l.id||uid()),title:String(l.title||''),url:String(l.url),brand:s.brands?.some?.(b=>b.id===l.brand)?l.brand:''}));
   if(!s.people.length)s.people.push({id:uid(),name:'Me',color:PAL[4]});
   if(!s.people.some(p=>p.id===s.me))s.me=s.people[0].id;
   const okd=d=>/^\d{4}-\d\d-\d\d$/.test(d);
@@ -535,10 +544,17 @@ let linksShut;try{linksShut=localStorage.getItem('pinpin.linksShut')}catch(e){}
 linksShut=phone()||linksShut==='1';// phones always start closed; desktop remembers
 const host=u=>{try{return new URL(u).hostname.replace(/^www\./,'')}catch(e){return u}};
 function renderLinks(){const el=$('#links');el.classList.toggle('shut',linksShut);$('#pfab').hidden=!linksShut;
+  const nm=l=>l.title||host(l.url),bopts=v=>`<option value="">No brand</option>${S.brands.map(b=>`<option value="${esc(b.id)}"${b.id===v?' selected':''}>${esc(b.name)}</option>`).join('')}`;
+  const row=l=>{if(U.editLink!==l.id)return`<div class="lk${l.id===U.newLink?' fresh':''}" data-lk="${esc(l.id)}"><a href="${esc(l.url)}" target="_blank" rel="noopener noreferrer" title="${esc(l.url)}"><b>${esc(nm(l))}</b><small>${esc(host(l.url))}</small></a><button class="btn ghosty sm" data-act="ledit" data-id="${esc(l.id)}" aria-label="Edit ${esc(nm(l))}">${ICON.pen}</button></div>`;
+    const d=U.ldraft||{t:l.title,u:l.url,b:l.brand||''};
+    return`<div class="lk editing" data-lk="${esc(l.id)}"><form class="ledit" data-id="${esc(l.id)}"><input name="t" value="${esc(d.t)}" maxlength="80" placeholder="Name" aria-label="Name"><input name="u" value="${esc(d.u)}" inputmode="url" autocomplete="off" aria-label="Link"><select name="b" aria-label="Brand">${bopts(d.b)}</select>
+<div class="lrow"><button type="button" class="btn ghosty sm" data-act="lmove" data-id="${esc(l.id)}" data-d="-1" aria-label="Move up">${ICON.up}</button><button type="button" class="btn ghosty sm" data-act="lmove" data-id="${esc(l.id)}" data-d="1" aria-label="Move down">${ICON.down}</button><button type="button" class="btn ghosty sm" data-act="unpin" data-id="${esc(l.id)}">Unpin</button><span class="sp"></span><button type="button" class="btn ghosty sm" data-act="lcancel">Cancel</button><button class="btn sm">Save</button></div></form></div>`};
+  // grouped by brand once any link has one; links with no brand go last, under Other
+  const known=l=>l.brand&&brand(l.brand),groups=[...S.brands.map(b=>({b,ls:S.links.filter(l=>l.brand===b.id)})),{b:null,ls:S.links.filter(l=>!known(l))}].filter(g=>g.ls.length),grouped=groups.some(g=>g.b);
   el.innerHTML=`<div class="lhd"><h2>📌 Pin board</h2><button class="btn ghosty sm" data-act="lshut" aria-expanded="${!linksShut}" aria-label="${linksShut?'Show':'Hide'} the pin board">${linksShut?'+':'–'}</button></div>
-<div class="lbody">${S.links.map(l=>`<div class="lk${l.id===U.newLink?' fresh':''}" data-lk="${esc(l.id)}"><a href="${esc(l.url)}" target="_blank" rel="noopener noreferrer" title="${esc(l.url)}"><b>${esc(l.title||host(l.url))}</b><small>${esc(host(l.url))}</small></a><button class="btn ghosty sm" data-act="unpin" data-id="${esc(l.id)}" aria-label="Unpin ${esc(l.title||host(l.url))}">X</button></div>`).join('')
+<div class="lbody">${groups.map(g=>(grouped?`<h3 class="lgrp" style="--c:${esc(g.b?.color||'#ced4da')}">${esc(g.b?.name||'Other')}</h3>`:'')+g.ls.map(row).join('')).join('')
   ||'<p class="lempty">Pin the links the team keeps looking for: Drive folders, brand kits, logins.</p>'}
-<form class="ladd" id="laddf"><input id="lu" inputmode="url" autocomplete="off" placeholder="Paste a link" aria-label="Link to pin"><input id="lt" autocomplete="off" maxlength="80" placeholder="Name (optional)" aria-label="Name for the link"><button class="btn sm">Pin it</button></form></div>`;U.newLink=null}
+<form class="ladd" id="laddf"><input id="lu" inputmode="url" autocomplete="off" placeholder="Paste a link" aria-label="Link to pin"><input id="lt" autocomplete="off" maxlength="80" placeholder="Name (optional)" aria-label="Name for the link">${S.brands.length?`<select id="lb" aria-label="Brand (optional)">${bopts(U.lastBrand||'')}</select>`:''}<button class="btn sm">Pin it</button></form></div>`;U.newLink=null;U.ldraft=null}
 function renderBoard(){renderLinks();
   const ys={};$$('.cbody',board).forEach(b=>ys[b.dataset.col]=b.scrollTop);
   board.innerHTML=S.cols.map(colHTML).join('')+(OWNER?'<button class="addcol" data-act="addcol">+ New list</button>':'');// lists are the owner's to shape
@@ -891,7 +907,13 @@ document.addEventListener('click',e=>{
     case'view':U.view=b.dataset.v;render();break;
     case'farch':U.arch=!U.arch;render();break;
     case'lshut':linksShut=!linksShut;if(!phone())try{localStorage.setItem('pinpin.linksShut',linksShut?'1':'0')}catch(err){}renderLinks();(linksShut?$('#pfab'):$('#links [data-act=lshut]')).focus();break;
-    case'unpin':{if(!armed(b,'Sure?'))break;const gone=()=>{S.links=S.links.filter(l=>l.id!==id);save();renderLinks()},row=b.closest('.lk');
+    case'ledit':U.editLink=id;renderLinks();$('#links .ledit input')?.focus();break;
+    case'lcancel':{const was=U.editLink;U.editLink=null;renderLinks();$(`#links [data-act=ledit][data-id="${was}"]`)?.focus();break}
+    case'lmove':{const f=b.closest('form'),l=S.links.find(x=>x.id===id),same=x=>(x.brand||'')===(l.brand||''),i=S.links.indexOf(l),d=+b.dataset.d;
+      let j=i+d;while(j>=0&&j<S.links.length&&!same(S.links[j]))j+=d;// next link in the same group
+      if(j<0||j>=S.links.length){toast(d<0?'Already at the top':'Already at the bottom');break}
+      U.ldraft={t:f.t.value,u:f.u.value,b:f.b.value};[S.links[i],S.links[j]]=[S.links[j],S.links[i]];save();renderLinks();$(`#links [data-act=lmove][data-d="${d}"]`)?.focus();break}
+    case'unpin':{if(!armed(b,'Sure?'))break;const gone=()=>{S.links=S.links.filter(l=>l.id!==id);if(U.editLink===id)U.editLink=null;save();renderLinks()},row=b.closest('.lk');
       if(calmPets()||!row.animate)gone();else{b.disabled=true;row.animate([{transform:'none'},{transform:'translate(8px,26px) rotate(24deg)',opacity:0}],{duration:420,easing:'steps(6)'}).onfinish=gone}break}
     case'bell':U.bell=!U.bell;render();break;
     case'alert':{seen.add(b.dataset.k);saveSeen();U.bell=false;const g=b.dataset.go;if(g==='copy'){render();$('#cbtn').click();break}
@@ -983,9 +1005,12 @@ document.addEventListener('change',e=>{
 });
 document.addEventListener('submit',e=>{
   e.preventDefault();const f=e.target;
+  if(f.classList.contains('ledit')){const l=S.links.find(x=>x.id===f.dataset.id);if(!l)return;let u=f.u.value.trim();if(!/^https?:\/\//i.test(u))u='https://'+u;
+    try{const x=new URL(u);if(!x.hostname.includes('.'))throw 0}catch(err){toast("That doesn't look like a link.");f.u.focus();return}
+    Object.assign(l,{title:f.t.value.trim().slice(0,80),url:u,brand:f.b.value});U.editLink=null;U.newLink=l.id;save();renderLinks();$(`#links [data-act=ledit][data-id="${l.id}"]`)?.focus();toast('Saved');return}
   if(f.id==='laddf'){let u=$('#lu').value.trim();if(!u)return;if(!/^https?:\/\//i.test(u))u='https://'+u;
     try{const x=new URL(u);if(!x.hostname.includes('.'))throw 0}catch(err){toast("That doesn't look like a link.");return}
-    {const id=uid();S.links.push({id,title:$('#lt').value.trim().slice(0,80),url:u});U.newLink=id}save();renderLinks();$('#lu').focus();toast('Pinned');return}
+    {const id=uid();U.lastBrand=$('#lb')?.value||'';S.links.push({id,title:$('#lt').value.trim().slice(0,80),url:u,brand:U.lastBrand});U.newLink=id}save();renderLinks();$('#lu').focus();toast('Pinned');return}
   if(f.id==='lform'){const F=U.lf,bad=m=>{toast(m)};
     if(!per(F.person))return bad('Pick who is taking leave.');if(!F.from||!F.to)return bad('Pick the From and To dates.');
     if(F.to<F.from)return bad('To date is before From date.');const n=ldays(F);if(!n)return bad(noDays(F.from,F.half?F.from:F.to)+'.');
@@ -1066,7 +1091,7 @@ function rows(){return{
   members:S.people.map(p=>({id:p.id,name:p.name,email:p.email||'',color:p.color,is_owner:!!p.owner,bday:p.bday||null})),
   labels:S.labels.map(l=>({id:l.id,name:l.name,color:l.color,icon:l.icon||''})),
   brands:S.brands.map(b=>({id:b.id,name:b.name,color:b.color})),
-  links:S.links.map((l,i)=>({id:l.id,title:l.title,url:l.url,pos:i})),
+  links:S.links.map((l,i)=>({id:l.id,title:l.title,url:l.url,brand:l.brand||null,pos:i})),
   lists:S.cols.map((c,i)=>({id:c.id,name:c.name,pos:i,is_done:c.done,wip_limit:c.limit})),
   cards:S.cols.flatMap(c=>c.cards.map(id=>S.cards[id]).filter(Boolean).map(k=>({id:k.id,list_id:c.id,pos:k.pos??0,title:k.title,descr:k.desc,due:k.due||null,progress:k.progress,color:k.color,labels:k.labels,people:k.people,brand:k.brand||null}))),
   leave:S.leave.map(l=>({id:l.id,member:l.person,type:l.type,half:l.half||'',date_from:l.from,date_to:l.to,reason:l.reason||''})),
@@ -1098,7 +1123,7 @@ async function pull(){
   const[m,lb,l,c,lv,cm,br,lk]=res.map(r=>r.data),ts=x=>x?Date.parse(x):null;
   S.people=m.sort((a,b)=>a.created_at.localeCompare(b.created_at)).map(x=>({id:x.id,name:x.name,email:x.email,color:x.color,owner:x.is_owner,avatar:x.avatar||'',bday:x.bday||''}));
   S.labels=lb.map(x=>({id:x.id,name:x.name,color:x.color,icon:x.icon||''}));
-  S.links=lk.sort((a,b)=>a.pos-b.pos).map(x=>({id:x.id,title:x.title,url:x.url}));
+  S.links=lk.sort((a,b)=>a.pos-b.pos).map(x=>({id:x.id,title:x.title,url:x.url,brand:x.brand||''}));
   S.brands=br.sort((a,b)=>a.created_at.localeCompare(b.created_at)).map(x=>({id:x.id,name:x.name,color:x.color}));
   S.cards=Object.fromEntries(c.map(x=>[x.id,{id:x.id,title:x.title,desc:x.descr,due:x.due||'',progress:x.progress,color:x.color,labels:x.labels||[],people:x.people||[],brand:x.brand||'',comments:[],
     made:ts(x.created_at),by:x.created_by,pos:x.pos,doneAt:ts(x.done_at),archived:x.archived,act:x.act,actBy:x.act_by,actAt:ts(x.act_at)}]));

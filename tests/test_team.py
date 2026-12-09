@@ -45,8 +45,24 @@ with sync_playwright() as p:
     pg.evaluate("window.__db.pp_links.push({id:'00000000-0000-4000-8000-0000000000e1',title:'',url:'https://canva.com/x',pos:5,created_at:new Date().toISOString()});document.dispatchEvent(new Event('visibilitychange'))"); pg.wait_for_timeout(500)
     assert pg.locator("#links .lk").count() == 2 and "canva.com" in pg.locator("#links .lk").nth(1).inner_text(), "teammate's link shows, named by its site"
     pg.screenshot(path="/home/claude/shots4/pp-links.png")
-    x = pg.locator("#links [data-act=unpin]").last; x.click(); x = pg.locator("#links [data-act=unpin]").last; x.click(); pg.wait_for_timeout(900)
-    assert len(pg.evaluate("window.__db.pp_links")) == 1, "unpinned"
+    # edit: rename, give it a brand -> grouped under the brand, saved to the database
+    pg.locator("#links [data-act=ledit]").first.click()
+    f = pg.locator("#links .ledit"); f.locator("[name=t]").fill("DINYAN brand kit"); f.locator("[name=b]").select_option(label="DINYAN"); f.locator("button:not([type])").click(); pg.wait_for_timeout(900)
+    assert pg.locator("#links .lgrp").all_inner_texts() == ["DINYAN", "Other"], pg.locator("#links .lgrp").all_inner_texts()
+    row = [r for r in pg.evaluate("window.__db.pp_links") if r["url"].startswith("https://drive")][0]
+    assert row["title"] == "DINYAN brand kit" and row["brand"] == "b0000000-0000-0000-0000-000000000001", row
+    # move: canva (Other) can't move up past its group; add another Other link and move it up
+    pg.fill("#lu", "https://figma.com/file/x"); pg.locator("#laddf button").click(); pg.wait_for_timeout(300)
+    pg.locator('#links [data-act=ledit][aria-label="Edit figma.com"]').click()
+    pg.locator("#links [data-act=lmove][data-d='-1']").click(); pg.wait_for_timeout(200)
+    pg.locator("#links .ledit button:not([type])").click(); pg.wait_for_timeout(900)
+    names = pg.locator("#links .lk b").all_inner_texts(); assert names == ["DINYAN brand kit", "figma.com", "canva.com"], names
+    assert [r["url"] for r in sorted(pg.evaluate("window.__db.pp_links"), key=lambda r: r["pos"])][1] == "https://figma.com/file/x", "new order saved"
+    pg.screenshot(path="/home/claude/shots4/pp-groups.png")
+    # unpin is inside the edit form, with a second click to confirm
+    pg.locator('#links [data-act=ledit][aria-label="Edit canva.com"]').click()
+    x = pg.locator("#links [data-act=unpin]"); x.click(); x.click(); pg.wait_for_timeout(900)
+    assert len(pg.evaluate("window.__db.pp_links")) == 2 and pg.locator("#links .ledit").count() == 0, "unpinned"
     pg.locator("#links [data-act=lshut]").click(); pg.wait_for_timeout(150)
     assert not pg.locator("#links").is_visible() and pg.locator("#pfab").is_visible(), "closed: round pin button instead of the panel"
     pf, cc = pg.locator("#pfab").bounding_box(), pg.locator("#ccl").bounding_box(); assert pf["y"] + pf["height"] <= cc["y"], "above the calendar button"

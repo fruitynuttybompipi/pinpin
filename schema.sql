@@ -67,6 +67,7 @@ create table if not exists public.pp_links (
   pos double precision not null default 0,
   created_at timestamptz not null default now()
 );
+alter table public.pp_links add column if not exists brand uuid references public.pp_brands (id) on delete set null;
 
 create table if not exists public.pp_cards (
   id uuid primary key default gen_random_uuid(),

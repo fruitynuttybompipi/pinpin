@@ -52,7 +52,7 @@ a post submitted for approval, a note moved into Review, a new comment, leave ap
 `config.js` holds the Supabase project URL and publishable key (safe in a public site). Empty it to run the board on one device with no sign-in.
 
 ### Pin board
-The right side of the board holds the team's useful links (Drive folders, brand kits, logins). Anyone on the team can pin or unpin; links open in a new tab. Fold it with the – button (remembered per device; phones start folded). Stored in `pp_links`.
+The right side of the board holds the team's useful links (Drive folders, brand kits, logins). Anyone on the team can pin, edit (name, link, brand), move up or down, or unpin; links open in a new tab. Once a link has a brand, links are grouped by brand (no brand: Other). Fold it with the – button (remembered per device; phones start folded). Stored in `pp_links`.
 
 ## Tests
 
