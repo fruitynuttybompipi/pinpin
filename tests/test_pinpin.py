@@ -92,11 +92,12 @@ with sync_playwright() as p:
     # copy update as a message
     pg.locator("#cbtn").click(); pg.wait_for_timeout(200)
     txt = pg.evaluate("window.__copied")
-    amway, nob = txt.split("*AMWAY*")[1].split("*NO BRAND*")[0], txt.split("*NO BRAND*")[1].split("*ON LEAVE*")[0]
-    assert "🟦 *AMWAY*" in txt and "_Done_" in amway and "Test note" in amway and "PIC: " in amway and "35%" in amway, txt
+    nob, done = txt.split("*NO BRAND*")[1].split("*DONE*")[0], txt.split("✅ *DONE*")[1]
+    assert "*AMWAY*" not in txt and "_Done_" not in txt, "finished work is not under its brand"
+    assert "Test note" in done and "Amway · 35% · PIC: " in done, txt
     assert "*DINYAN*" not in txt and "Ideas" not in txt and "▓" not in txt, "empty brands and Ideas left out"
     assert "Brand A" not in txt and "Social" not in txt, "no labels in the message"
-    assert nob.index("_To do_") < nob.index("_Doing_") < nob.index("_Done_"), "lists in stage order inside a brand"
+    assert nob.index("_To do_") < nob.index("_Doing_"), "lists in stage order inside a brand"
     print(txt)
 
     # filter by the new label

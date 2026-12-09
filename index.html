@@ -530,15 +530,19 @@ function report(){
   const t=today(),out=[],all=[];
   const STAGE=['to do','doing','review','done'],rank=c=>{const i=STAGE.indexOf(c.name.trim().toLowerCase());return i<0?STAGE.length:i};
   const cols=S.cols.filter(c=>!/idea/i.test(c.name)).sort((a,b)=>rank(a)-rank(b));// shortcut: Ideas lists skipped by name; add a per-list toggle if lists get renamed
-  // one section per brand (brands with nothing are left out), lists inside it in stage order, notes without a brand last
-  for(const b of [...S.brands,{id:'',name:'No brand',color:'#ced4da'}]){const sec=[];
-    for(const c of cols){const ks=c.cards.map(id=>S.cards[id]).filter(k=>k&&match(k)&&(k.brand||'')===b.id&&(b.id||!brand(k.brand)));if(!ks.length)continue;
-      all.push(...ks);sec.push(`_${c.name}_`);
-      ks.forEach((k,i)=>{const h=hot(k,c),st=dueState(k,c.done),who=k.people.map(per).filter(Boolean).map(p=>p.name).join(', ')||'unassigned';
-        const flag=(c.done?'✅ ':'')+(h.includes('late')?'🚨 ':'')+(h.includes('soon')?'⏰ ':'')+(h.includes('urgent')?'🔥 ':'');
-        const due=k.due?` · Due: ${day(k.due)}${st&&st!=='ok'?` (${dueText(k,st).toLowerCase()})`:''}`:'';
-        sec.push(`${i+1}. ${flag}${k.title}`,`   ${k.progress}% · PIC: ${who}${due}`)})}
+  // one section per brand for work in progress (brands with nothing are left out), lists in stage order, notes without a brand last;
+  // everything finished goes in one Done section at the end
+  const BR=[...S.brands,{id:'',name:'No brand',color:'#ced4da'}],inB=b=>k=>(k.brand||'')===b.id&&(b.id||!brand(k.brand));
+  const line=(k,c,i,pre='')=>{const h=hot(k,c),st=dueState(k,c.done),who=k.people.map(per).filter(Boolean).map(p=>p.name).join(', ')||'unassigned';
+    const flag=(c.done?'✅ ':'')+(h.includes('late')?'🚨 ':'')+(h.includes('soon')?'⏰ ':'')+(h.includes('urgent')?'🔥 ':'');
+    const due=k.due?` · Due: ${day(k.due)}${st&&st!=='ok'?` (${dueText(k,st).toLowerCase()})`:''}`:'';
+    return[`${i+1}. ${flag}${k.title}`,`   ${pre}${k.progress}% · PIC: ${who}${due}`]};
+  for(const b of BR){const sec=[];
+    for(const c of cols){if(c.done)continue;const ks=c.cards.map(id=>S.cards[id]).filter(k=>k&&match(k)&&inB(b)(k));if(!ks.length)continue;
+      all.push(...ks);sec.push(`_${c.name}_`);ks.forEach((k,i)=>sec.push(...line(k,c,i)))}
     if(sec.length)out.push('',`${sq(b.color)} *${b.name.toUpperCase()}*`,...sec)}
+  const dn=[];for(const b of BR)for(const c of cols)if(c.done)for(const k of c.cards.map(id=>S.cards[id]).filter(k=>k&&match(k)&&inB(b)(k)))dn.push([k,c,b]);
+  if(dn.length){all.push(...dn.map(x=>x[0]));out.push('',`✅ *DONE* (${dn.length})`);dn.forEach(([k,c,b],i)=>out.push(...line(k,c,i,b.id?`${b.name} · `:'')))}
   const tt=iso(t),lv=(OWNER||!REMOTE?S.leave:[]).filter(// leave goes in the message only when the owner copies
     l=>l.to>=tt&&(!U.fp.size||U.fp.has(l.person))).sort((a,b)=>a.from.localeCompare(b.from));
   if(lv.length){out.push('',`*ON LEAVE* (${lv.length})`);lv.forEach((l,i)=>{out.push(`${i+1}. ${pname(l.person)} · ${l.type} · ${lrange(l)} (${dtxt(ldays(l))})${l.from<=tt?' · on leave now':''}`)})}
