@@ -187,11 +187,11 @@ language plpgsql security definer set search_path = public as $$
 begin
   if pg_trigger_depth() > 1 or not coalesce((select is_done from public.pp_lists where id = new.list_id), false) then return null; end if;
   update public.pp_cards set archived = true
-    where list_id = new.list_id and not archived and done_at < now() - interval '21 days';
-  if (select count(*) from public.pp_cards where list_id = new.list_id and not archived) > 20 then
-    update public.pp_cards set archived = true where id in (
-      select id from public.pp_cards where list_id = new.list_id and not archived order by done_at nulls first, updated_at limit 10);
-  end if;
+    where list_id = new.list_id and not archived and done_at < now() - interval '14 days';
+  -- Done keeps the newest 15 showing; anything older (or more than 2 weeks done) is archived
+  update public.pp_cards set archived = true where id in (
+    select id from public.pp_cards where list_id = new.list_id and not archived
+    order by done_at desc nulls last, updated_at desc offset 15);
   return null;
 end $$;
 drop trigger if exists pp_archive_done on public.pp_cards;

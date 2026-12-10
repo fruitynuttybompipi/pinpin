@@ -1,4 +1,4 @@
-# Done list: keeps at most 20 showing (10 oldest archived), 3-week-old done notes archived, Filter > Archived shows them.
+# Done list: keeps the newest 15 showing, done notes older than 2 weeks archived, Filter > Archived shows them.
 import sys, json, time, pathlib
 from playwright.sync_api import sync_playwright
 
@@ -16,11 +16,11 @@ with sync_playwright() as p:
     pg.add_init_script("window.PP_LOCAL=true;localStorage.setItem('pinpin.v1'," + json.dumps(json.dumps(board)) + ")")
     pg.goto(url); pg.wait_for_timeout(500)
     shown = pg.locator(".col").nth(1).locator(".note:not(.hide)").count()
-    # 23 done: 1 is 30 days old (archived by age) -> 22 left > 20 -> 10 oldest archived -> 12 showing
-    assert shown == 12, shown
-    assert pg.locator(".col").nth(1).locator(".count").inner_text().startswith("12"), "count shows live notes"
+    # 23 done: 1 is 30 days old (archived by age) -> 22 left > 15 -> 7 oldest archived -> 15 showing
+    assert shown == 15, shown
+    assert pg.locator(".col").nth(1).locator(".count").inner_text().startswith("15"), "count shows live notes"
     pg.locator("#fbtn").click(); pg.locator("#farch").click()
-    assert pg.locator(".note:not(.hide)").count() == 11 and pg.locator(".note:not(.hide) .atag").count() == 11, "archived filter"
+    assert pg.locator(".note:not(.hide)").count() == 8 and pg.locator(".note:not(.hide) .atag").count() == 8, "archived filter"
     assert pg.locator(".note:not(.hide)", has_text="Done 0").count() == 1, "old one archived"
     # take one out of Done: it comes back on the board
     pg.locator(".note:not(.hide)", has_text="Done 0").click(); pg.locator("#ec").select_option("todo"); pg.locator("#dlg [data-act=close]").last.click()

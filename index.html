@@ -492,9 +492,9 @@ const NEED=[['title','title'],['people','person in charge']];// due date, labels
 const needs=k=>NEED.filter(([f])=>Array.isArray(k[f])?!k[f].length:!String(k[f]).trim());
 function ago(t){const m=(Date.now()-t)/6e4;if(m<1)return'just now';if(m<60)return`${m|0}m ago`;if(m<1440)return`${m/60|0}h ago`;const d=new Date(t);return`${MON[d.getMonth()]} ${d.getDate()}`}
 // archived: in a done list and either flagged (more than 20 there) or done 3+ weeks ago
-const ARCH_MS=21*864e5,isArch=k=>{const c=colOf(k.id);return!!c?.done&&!!(k.archived||(k.doneAt&&Date.now()-k.doneAt>ARCH_MS))};
+const ARCH_MS=14*864e5,isArch=k=>{const c=colOf(k.id);return!!c?.done&&!!(k.archived||(k.doneAt&&Date.now()-k.doneAt>ARCH_MS))};
 function archiveDone(c){if(!c?.done)return;const live=c.cards.map(id=>S.cards[id]).filter(k=>k&&!isArch(k));
-  if(live.length>20)live.sort((a,b)=>(a.doneAt||0)-(b.doneAt||0)).slice(0,10).forEach(k=>k.archived=true)}
+  if(live.length>15)live.sort((a,b)=>(a.doneAt||0)-(b.doneAt||0)).slice(0,live.length-15).forEach(k=>k.archived=true)}// Done shows the newest 15, nothing older than 2 weeks
 // moving between lists: done stamps, archive check, progress
 function onMove(k,from,to){if(to.done&&!from.done){k.progress=100;k.doneAt=Date.now();k.archived=false;archiveDone(to)}else if(!to.done){k.doneAt=null;k.archived=false}}
 // fractional position so a teammate's hidden notes keep their place
@@ -607,7 +607,8 @@ function report(){
     for(const c of cols){if(c.done)continue;const ks=c.cards.map(id=>S.cards[id]).filter(k=>k&&match(k)&&inB(b)(k));if(!ks.length)continue;
       all.push(...ks);sec.push(`_${c.name}_`);ks.forEach((k,i)=>sec.push(...line(k,c,i)))}
     if(sec.length)out.push('',`${sq(b.color)} *${b.name.toUpperCase()}*`,...sec)}
-  const dn=[];for(const b of BR)for(const c of cols)if(c.done)for(const k of c.cards.map(id=>S.cards[id]).filter(k=>k&&match(k)&&inB(b)(k)))dn.push([k,c,b]);
+  const mon=new Date(t);mon.setDate(t.getDate()-((t.getDay()+6)%7));const wk=k=>!k.doneAt||k.doneAt>=mon.getTime();// Done: only what was finished this week (since Monday)
+  const dn=[];for(const b of BR)for(const c of cols)if(c.done)for(const k of c.cards.map(id=>S.cards[id]).filter(k=>k&&match(k)&&inB(b)(k)&&wk(k)))dn.push([k,c,b]);
   if(dn.length){all.push(...dn.map(x=>x[0]));out.push('',`✅ *DONE* (${dn.length})`);dn.forEach(([k,c,b],i)=>out.push(...line(k,c,i,b.id?`${b.name} · `:'')))}
   const tt=iso(t),lv=(OWNER||!REMOTE?S.leave:[]).filter(// leave goes in the message only when the owner copies
     l=>l.to>=tt&&(!U.fp.size||U.fp.has(l.person))).sort((a,b)=>a.from.localeCompare(b.from));
