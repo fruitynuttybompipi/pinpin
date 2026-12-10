@@ -1108,8 +1108,8 @@ let tSync,syncing=false,dirty=false,pullWanted=false,tPull;
 const friendly=e=>/row-level security|permission/i.test(e.message||'')?"You can't change that one: only the owner can.":`Couldn't save: ${e.message||e}`;
 async function sync(){
   if(syncing){clearTimeout(tSync);tSync=setTimeout(sync,300);return}
-  syncing=true;dirty=false;const now=rows();let failed=false;
-  try{
+  syncing=true;dirty=false;let failed=false;
+  try{const now=rows();
     const diff=t=>{const old=new Map(base[t].map(r=>[r.id,JSON.stringify(r)])),ids=new Set(now[t].map(r=>r.id));
       return{up:now[t].filter(r=>old.get(r.id)!==JSON.stringify(r)),del:[...old.keys()].filter(id=>!ids.has(id))}};
     const d={},run=async q=>{const{error}=await q;if(error)throw error};
@@ -1119,7 +1119,7 @@ async function sync(){
     for(const t of ['links','leave','cards','lists','labels','brands','members'])if(d[t].del.length)await run(sb.from(TBL[t]).delete().in('id',d[t].del));
     base=now;
   }catch(e){failed=true;toast(friendly(e))}
-  syncing=false;
+  finally{syncing=false}// never left stuck "saving", which would quietly stop every later save
   if(failed||pullWanted){pullWanted=false;pull()}
 }
 function schedulePull(){if(dirty||syncing){pullWanted=true;return}clearTimeout(tPull);tPull=setTimeout(pull,250)}
@@ -1169,6 +1169,7 @@ async function boot(){
   const ch=sb.channel('pinpin');for(const t of Object.values(TBL))ch.on('postgres_changes',{event:'*',schema:'public',table:t},schedulePull);// a sleeping laptop or backgrounded phone drops the live link and misses changes: reload notes on reconnect and when the tab comes back
   let live=false;ch.subscribe(st=>{if(st==='SUBSCRIBED'){if(live)schedulePull();live=true}});
   document.addEventListener('visibilitychange',()=>{if(!document.hidden)schedulePull()});
+  addEventListener('beforeunload',e=>{if(dirty||syncing){e.preventDefault();e.returnValue=''}});// closing mid-save asks first
   $('#gate').hidden=true;
 }
 
