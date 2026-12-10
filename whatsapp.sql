@@ -172,14 +172,15 @@ begin
     where c.due < today and not li.is_done and not c.archived;
   -- idle = working days since the last edit, move or comment (reordering doesn't count); Ideas and Done are left out
   with idle as (
-    select coalesce(nullif(c.title, ''), '(untitled)') title, lower(trim(li.name)) = 'review' rev,
+    select coalesce(nullif(c.title, ''), '(untitled)') title, lower(trim(li.name)) = 'review' rev, li.name list, c.progress,
       coalesce((select string_agg(m.name, ', ' order by m.name) from public.pp_members m where m.id = any(c.people)), 'no one') who,
       private.workdays_since(greatest(coalesce(c.act_at, c.updated_at),
         coalesce((select max(k.created_at) from public.pp_comments k where k.card_id = c.id), '-infinity'))) days
     from public.pp_cards c join public.pp_lists li on li.id = c.list_id
     where not li.is_done and not c.archived and lower(trim(li.name)) <> 'ideas')
-  select string_agg(format('• %s · %s · %sd', title, who, days), E'\n' order by days desc, title) filter (where not rev and days >= 2),
-         string_agg(format('• %s · %s · %sd', title, who, days), E'\n' order by days desc, title) filter (where rev and days >= 3)
+  -- e.g. "• KOLs · Christine · Doing 80% · 2d": list and progress make similar titles easy to tell apart
+  select string_agg(format('• %s · %s · %s %s%% · %sd', title, who, list, progress, days), E'\n' order by days desc, title) filter (where not rev and days >= 2),
+         string_agg(format('• %s · %s · %s %s%% · %sd', title, who, list, progress, days), E'\n' order by days desc, title) filter (where rev and days >= 3)
     into stale, review from idle;
   pending := case when to_regclass('public.posts') is not null
     then (select count(*) from public.posts where status = 'pending') else 0 end;
