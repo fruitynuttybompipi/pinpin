@@ -294,6 +294,7 @@ body.dragging,body.dragging *{cursor:grabbing!important}
 .tot th,.tot td{padding:8px 12px;border-bottom:2px dashed rgba(0,0,0,.15);text-align:left}.tot th{font:11px "Press Start 2P",monospace}
 .tot .n{text-align:right;font-variant-numeric:tabular-nums}
 .lvwrap details{margin-top:26px}.lvwrap summary{min-height:40px;font:12px "Press Start 2P",monospace;color:var(--on);cursor:pointer}
+.remind{position:relative;padding-right:44px!important}.rmx{position:absolute;top:4px;right:4px;width:30px;height:30px;padding:0;font:12px 'Press Start 2P',monospace;background:transparent;border:0;cursor:pointer;color:var(--ink)}
 .remind{display:flex;flex-direction:column;gap:4px;margin:12px max(2vw,14px) 0;padding:8px 14px;color:var(--ink);background:#ffe066;box-shadow:var(--px),4px 5px 0 1px rgba(0,0,0,.25)}
 .remind p{display:flex;align-items:center;gap:10px;margin:0;font-size:16px}.remind svg{flex:none;animation:bob .8s steps(2) infinite}
 #lvn:empty{display:none}#lvn{margin-left:4px;padding:2px 5px;color:#fff;background:var(--red)}
@@ -639,9 +640,11 @@ const taken=(pid,y)=>S.leave.filter(l=>l.person===pid&&l.from.startsWith(y)).red
 const nextWork=()=>{const d=today();do d.setDate(d.getDate()+1);while(!workday(d));return iso(d)};
 // remind on the working day before leave starts (Friday covers Monday), and while it's running
 function remindList(){const t=iso(today()),nw=nextWork();return S.leave.filter(l=>(l.from>t&&l.from<=nw)||(l.from<=t&&l.to>=t)).sort((a,b)=>a.from.localeCompare(b.from))}
-function renderRemind(){const t=iso(today()),r=remindList(),e=$('#remind');
-  e.hidden=!r.length;$('#lvn').textContent=r.length||'';
-  e.innerHTML=r.map(l=>{const n=ldays(l),soon=l.from>t;return `<p>${ICON.clock}<span>${soon?'Reminder: ':''}<b>${esc(pname(l.person))}</b> is on ${l.type} ${soon?(l.from===plus(1)?'tomorrow':day(l.from)):'today'} · ${esc(lrange(l))} (${dtxt(n)})</span></p>`}).join('')}
+// closing it hides today's reminders on this device; a new one (or a new day) brings it back
+const remKey=()=>iso(today())+':'+remindList().map(l=>l.id).join(',');
+function renderRemind(){const t=iso(today()),r=remindList(),e=$('#remind');let x='';try{x=localStorage.getItem('pinpin.remindx')}catch{}
+  e.hidden=!r.length||x===remKey();$('#lvn').textContent=r.length||'';
+  e.innerHTML='<button class="rmx" data-act="rmx" aria-label="Close reminder">X</button>'+r.map(l=>{const n=ldays(l),soon=l.from>t;return `<p>${ICON.clock}<span>${soon?'Reminder: ':''}<b>${esc(pname(l.person))}</b> is on ${l.type} ${soon?(l.from===plus(1)?'tomorrow':day(l.from)):'today'} · ${esc(lrange(l))} (${dtxt(n)})</span></p>`}).join('')}
 function lvItem(l){const t=iso(today()),n=ldays(l),now=l.from<=t&&l.to>=t,soon=!now&&l.from>t&&l.from<=nextWork(),p=per(l.person);
   const when=l.to<t?'':now?'On leave now':soon?(l.from===plus(1)?'Tomorrow':'Starts '+DOW[pd(l.from).getDay()]):`In ${Math.round((pd(l.from)-today())/864e5)} days`;
   return `<li class="lv${now?' now':soon?' soon':''}">${p?avaHTML(p):''}<b>${esc(pname(l.person))}</b><span class="lt ${l.type}">${l.type}</span><span>${esc(lrange(l))} · ${dtxt(n)}${l.reason&&l.type!=='AL'?' · '+esc(l.reason):''}</span>${when?`<span class="when">${when}</span>`:''}${OWNER||l.person===S.me?`<button class="btn ghosty sm" data-act="dellv" data-id="${esc(l.id)}" aria-label="Remove this leave">X</button>`:''}</li>`}
@@ -934,6 +937,7 @@ document.addEventListener('click',e=>{
     case'filt':U.showF=!U.showF;render();if(U.showF)$('#q').focus();break;
     case'settings':setD.innerHTML=setHTML();setD.showModal();showBackup();break;
     case'nosample':S.sample=false;save();render();break;
+    case'rmx':try{localStorage.setItem('pinpin.remindx',remKey())}catch{}renderRemind();break;
     case'clearf':U.arch=false;U.q='';$('#q').value='';U.fb.clear();U.fl.clear();U.fp.clear();U.fd='';$('#fd').value='';render();break;
     case'fb':case'fl':case'fp':{const s=U[a];s.has(id)?s.delete(id):s.add(id);render();break}
     case'add':{const id=uid();S.cards[id]={id,title:'',desc:'',due:'',progress:0,color:NOTE[hash(id)%NOTE.length],labels:[],people:REMOTE&&!OWNER?[S.me]:[],comments:[],made:Date.now(),by:S.me};col.cards.push(id);setPos(col,id);U.isNew=true;openCard(id);break}

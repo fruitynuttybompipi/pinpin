@@ -5,9 +5,11 @@ from playwright.sync_api import sync_playwright
 url = pathlib.Path(sys.argv[1]).resolve().as_uri()
 now = time.time() * 1000; DAY = 864e5
 iso = lambda n: (dt.date.today() + dt.timedelta(days=n)).isoformat()
-def nextwd(n):  # first weekday at least n days ahead
+import re
+HOL = set(re.findall(r"'(\d{4}-\d\d-\d\d)':", pathlib.Path(sys.argv[1]).read_text().split("const HOL=")[1].split("};")[0]))
+def nextwd(n):  # first working day (not weekend, not a public holiday) at least n days ahead
     d = dt.date.today() + dt.timedelta(days=n)
-    while d.weekday() > 4: d += dt.timedelta(days=1)
+    while d.weekday() > 4 or d.isoformat() in HOL: d += dt.timedelta(days=1)
     return d.isoformat()
 card = lambda i, t, **o: {"id": i, "title": t, "desc": "", "due": "", "progress": 0, "color": "#ffe066", "labels": [], "people": [], "comments": [], "made": now - 20 * DAY, "upd": now, **o}
 cards = {"a": card("a", "Soon note", due=iso(2), people=["p"], comments=[{"id": "m1", "by": "s", "name": "Sebas", "text": "Draft is in the folder", "at": now - 3600e3}]), "b": card("b", "Late note", due=iso(-4)),
@@ -35,7 +37,7 @@ with sync_playwright() as p:
     assert pg.locator("#ann").inner_text() == str(expect), pg.locator("#ann").inner_text()
     pg.locator("#abtn").click(); pg.wait_for_timeout(200)
     txt = pg.locator(".alist").inner_text(); print(txt)
-    for want in ['"Soon note" is due in 2 days', '"Late note" is 4 days overdue', '"Idle note" in Doing has had no update for 10 days', "Sebas applied for AL", "Sebas is on MC", '"To do" has 2 notes, over its limit of 1']:
+    for want in ['"Soon note" is due in 2 days', '"Late note" is 4 days overdue', '"Idle note" in Doing has had no update for 10 days', "Sebas applied for AL", '"To do" has 2 notes, over its limit of 1'] + (["Sebas is on MC"] if lv_alert else []):
         assert want in txt, want
     assert "Fresh review" not in txt and "Done late" not in txt and "Me applied" not in txt
     pg.locator(".alit", has_text="is due in 2 days").click(); pg.wait_for_timeout(200)

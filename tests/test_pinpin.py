@@ -121,12 +121,18 @@ with sync_playwright() as p:
     while d.weekday() > 4: d += dt.timedelta(days=1)
     pg.locator("[data-act=view][data-v=leave]").click()
     pg.locator("[data-act=ltype][data-t=MC]").click()
-    pg.locator("#lfrom").fill(d.isoformat())
+    while True:  # first working day ahead that isn't a public holiday
+        pg.locator("#lfrom").fill(d.isoformat()); pg.locator("#lto").fill(d.isoformat())
+        if "public holiday" not in pg.locator("#ldays").inner_text(): break
+        d += dt.timedelta(days=1)
+        while d.weekday() > 4: d += dt.timedelta(days=1)
     pg.locator("#lto").fill((d + dt.timedelta(days=2)).isoformat())
     assert "working day" in pg.locator("#ldays").inner_text(), pg.locator("#ldays").inner_text()
     pg.locator("#lform .btn").click(); pg.wait_for_timeout(200)
     assert pg.locator(".lv").count() == 1, "leave listed"
     assert not pg.locator("#remind").is_hidden() and "MC" in pg.locator("#remind").inner_text(), "reminder"
+    pg.locator("#remind [data-act=rmx]").click()
+    assert pg.locator("#remind").is_hidden(), "reminder closes"
     assert pg.locator(".tot td", has_text="Me").count() == 1, "totals"
     # half day on the same date counts 0.5
     pg.locator("[data-act=lhalf][data-h=PM]").click()
