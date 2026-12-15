@@ -9,6 +9,7 @@
 --   update private.notify_config set bot_token = '123456:ABC...', chat_id = '123456789' where id = 1;
 -- Test:   select private.wa('PINPIN test 👋');
 -- Pause:  update private.notify_config set enabled = false where id = 1;
+-- Sent:   select at, msg from private.notify_log order by at desc;   (Telegram's reply: join net._http_response on id = req, last 6 hours only)
 --
 -- You get a message when (only for things a teammate does, not you):
 --   Calendar: a post is submitted for approval
@@ -33,15 +34,26 @@ insert into private.notify_config (id) values (1) on conflict (id) do nothing;
 
 -- ---------- Send one Telegram message ----------
 -- pg_net queues the request and sends it after the save commits, so a slow or failed send never blocks the app.
+-- every queued message, kept 30 days: pg_net forgets Telegram's replies after 6 hours, this shows what was sent
+create table if not exists private.notify_log (
+  at timestamptz not null default now(),
+  chat text not null,
+  msg text not null,
+  req bigint
+);
+alter table private.notify_log enable row level security;
+
 create or replace function private.tg(chat text, msg text) returns void
 language plpgsql security definer set search_path = public as $$
-declare c private.notify_config;
+declare c private.notify_config; req bigint;
 begin
   select * into c from private.notify_config where id = 1;
   if c.id is null or not c.enabled or c.bot_token = '' or coalesce(chat, '') = '' then return; end if;
   -- plain text (no parse_mode): captions with stray * or _ would make Telegram reject Markdown
-  perform net.http_post('https://api.telegram.org/bot' || c.bot_token || '/sendMessage',
+  req := net.http_post('https://api.telegram.org/bot' || c.bot_token || '/sendMessage',
     jsonb_build_object('chat_id', chat, 'text', left(msg, 4000), 'link_preview_options', jsonb_build_object('is_disabled', true)));
+  insert into private.notify_log (chat, msg, req) values (chat, left(msg, 4000), req);
+  delete from private.notify_log where at < now() - interval '30 days';
 exception when others then
   raise warning 'Telegram alert not sent: %', sqlerrm;   -- never stop the save
 end $$;

@@ -25,6 +25,8 @@ insert into pp_comments (card_id, body) select id, 'Done, please check' from pp_
 insert into pp_leave (member, type, date_from, date_to) select id, 'AL', '2026-12-24', '2026-12-24' from pp_members where name = 'Sebas';
 \echo teammate actions (expect 4: post for approval, review, comment, leave)
 reset role;
+\echo send log matches queue (expect t)
+select (select count(*) from private.notify_log where msg not like 'hello%') = (select count(*) from net.sent where params ->> 'text' not like 'hello%');
 select split_part(params ->> 'text', E'\n', 1) from net.sent order by ctid;
 delete from net.sent;
 
