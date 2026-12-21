@@ -607,11 +607,11 @@ function report(){
     for(const c of cols){if(c.done)continue;const ks=c.cards.map(id=>S.cards[id]).filter(k=>k&&match(k)&&inB(b)(k));if(!ks.length)continue;
       all.push(...ks);sec.push(`_${c.name}_`);ks.forEach((k,i)=>sec.push(...line(k,c,i)))}
     if(sec.length)out.push('',`${sq(b.color)} *${b.name.toUpperCase()}*`,...sec)}
-  const mon=new Date(t);mon.setDate(t.getDate()-((t.getDay()+6)%7));const wk=k=>!k.doneAt||k.doneAt>=mon.getTime();// Done: only what was finished this week (since Monday)
+  const wk=k=>!k.doneAt||k.doneAt>=Date.now()-5*864e5;// Done: only what was finished in the last 5 days
   const dn=[];for(const b of BR)for(const c of cols)if(c.done)for(const k of c.cards.map(id=>S.cards[id]).filter(k=>k&&match(k)&&inB(b)(k)&&wk(k)))dn.push([k,c,b]);
   if(dn.length){all.push(...dn.map(x=>x[0]));out.push('',`✅ *DONE* (${dn.length})`);dn.forEach(([k,c,b],i)=>out.push(...line(k,c,i,b.id?`${b.name} · `:'')))}
-  const tt=iso(t),lv=(OWNER||!REMOTE?S.leave:[]).filter(// leave goes in the message only when the owner copies
-    l=>l.to>=tt&&(!U.fp.size||U.fp.has(l.person))).sort((a,b)=>a.from.localeCompare(b.from));
+  const tt=iso(t),t14=iso(new Date(t.getFullYear(),t.getMonth(),t.getDate()+14)),lv=(OWNER||!REMOTE?S.leave:[]).filter(// leave: owner only, now or starting within 2 weeks
+    l=>l.to>=tt&&l.from<=t14&&(!U.fp.size||U.fp.has(l.person))).sort((a,b)=>a.from.localeCompare(b.from));
   if(lv.length){out.push('',`*ON LEAVE* (${lv.length})`);lv.forEach((l,i)=>{out.push(`${i+1}. ${pname(l.person)} · ${l.type} · ${lrange(l)} (${dtxt(ldays(l))})${l.from<=tt?' · on leave now':''}`)})}
   if(!all.length&&!lv.length)return'';
   return [`📌 *DC Weekly Update* · ${DOW[t.getDay()]} ${t.getDate()} ${MONTH[t.getMonth()]} ${t.getFullYear()}${nFilters()?` (filtered${U.fb.size?': '+[...U.fb].map(id=>brand(id)?.name).filter(Boolean).join(', '):''})`:''}`,...out].join('\n')}
@@ -943,7 +943,7 @@ document.addEventListener('click',e=>{
     case'fb':case'fl':case'fp':{const s=U[a];s.has(id)?s.delete(id):s.add(id);render();break}
     case'add':{const id=uid();S.cards[id]={id,title:'',desc:'',due:'',progress:0,color:NOTE[hash(id)%NOTE.length],labels:[],people:REMOTE&&!OWNER?[S.me]:[],comments:[],made:Date.now(),by:S.me};col.cards.push(id);setPos(col,id);U.isNew=true;openCard(id);break}
     case'pin':if(!k.title.trim()){toast('Give it a title first.');$('#et').focus();break}
-      if(needs(k).length&&!b.dataset.armed){U.tried=true;updNeed();armed(b,'Pin anyway');$('.foot',dlg).scrollIntoView({block:'nearest'});break}U.isNew=false;U.justPinned=k.id;save();dlg.close();break;
+      if(!k.people.length){U.tried=true;updNeed();toast('Pick a person in charge first.');$('.foot',dlg).scrollIntoView({block:'nearest'});break}/* PIC is required for every new note */U.isNew=false;U.justPinned=k.id;save();dlg.close();break;
     case'mdedit':U.mdEdit=true;rerender(dlg,edHTML);$('#eds',dlg).focus();break;
     case'cancelnew':U.isNew=false;colOf(k.id).cards=colOf(k.id).cards.filter(x=>x!==k.id);delete S.cards[k.id];U.ed=null;dlg.close();break;
     case'report':{const txt=report();if(!txt){toast('Nothing to copy: no notes shown.');break}

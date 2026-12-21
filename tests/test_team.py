@@ -104,6 +104,9 @@ with sync_playwright() as p:
     pg.locator(".col").nth(0).locator("[data-act=add]").click()
     pg.keyboard.type("Team note")
     pg.locator("#dlg [data-act=pin]").click(); pg.locator("#dlg [data-act=pin]").click()
+    assert pg.locator("#dlg[open]").count() == 1, "person in charge is required"
+    me = pg.locator("#dlg [data-act=tper]").first; me_name = me.inner_text(); me.click()
+    pg.locator("#dlg [data-act=pin]").click()
     pg.wait_for_timeout(900)
     cards = pg.evaluate("window.__db.pp_cards")
     assert len(cards) == 1 and cards[0]["title"] == "Team note" and cards[0]["list_id"] == L[0], cards
@@ -118,6 +121,7 @@ with sync_playwright() as p:
     assert any(m["email"] == "sebas@dcstudio.my" for m in mem), mem
     pg.locator(".note", has_text="Team note").click()
     pg.locator("#dlg [data-act=tper]", has_text="Sebas").click()
+    pg.locator("#dlg [data-act=tper]", has_text=me_name).click()  # hand it over to Sebas only
     pg.locator("#dlg [data-act=tbrand]", has_text="DINYAN").click()
     pg.locator("#ec").select_option(L[2]); pg.wait_for_timeout(200)
     pg.locator("#dlg [data-act=close]").last.click(); pg.wait_for_timeout(900)

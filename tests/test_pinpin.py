@@ -35,6 +35,9 @@ with sync_playwright() as p:
     assert "person in charge" in miss and not any(w in miss for w in ("due date", "label", "notes")), miss
     assert pg.locator("#dlg [data-need=desc].need, #dlg [data-need=due].need, #dlg [data-need=labels].need").count() == 0, "due, labels, notes optional"
     pg.locator("#dlg [data-act=pin]").click()
+    assert pg.locator("#dlg[open]").count() == 1, "no pinning without a person in charge"
+    pg.locator("#dlg [data-act=tper]").first.click()
+    pg.locator("#dlg [data-act=pin]").click()
     pg.wait_for_timeout(300)
     assert pg.locator(".note", has_text="Test note").count() == 1, "note added"
 
@@ -94,7 +97,7 @@ with sync_playwright() as p:
     txt = pg.evaluate("window.__copied")
     nob, done = txt.split("*NO BRAND*")[1].split("*DONE*")[0], txt.split("✅ *DONE*")[1]
     assert "*AMWAY*" not in txt and "_Done_" not in txt, "finished work is not under its brand"
-    assert "Test note" in done and "Amway · 35% · PIC: " in done, txt
+    assert "Test note" in done and "Amway · 35% · PIC: Me" in done, txt
     assert "*DINYAN*" not in txt and "Ideas" not in txt and "▓" not in txt, "empty brands and Ideas left out"
     assert "Brand A" not in txt and "Social" not in txt, "no labels in the message"
     assert nob.index("_To do_") < nob.index("_Doing_"), "lists in stage order inside a brand"

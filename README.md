@@ -15,7 +15,7 @@ A pixel-art corkboard kanban board for the DC team. Tasks are sticky notes held 
 - Alerts (bell): leave applications and teammates on leave (3 days before, the day before, on the day), notes due within 3 days and on the day, overdue every 3 days, Doing/Review notes idle 7+ days, being put in charge, your notes moved to Done, lists over their limit, and a Monday reminder to send the DC Weekly Update
 - Content Calendar button (bottom right) links to the team content calendar
 - Board pets: Oreo the naughty cat and Kaya the lazy corgi wander along the bottom now and then; tap to pet them (Settings to turn off)
-- Done shows the newest 15 notes: older ones, and anything done more than 2 weeks ago, are archived. See them with **Filter > Archived**. The copied weekly update lists only what was finished this week (since Monday).
+- Done shows the newest 15 notes: older ones, and anything done more than 2 weeks ago, are archived. See them with **Filter > Archived**. The copied weekly update lists only what was finished in the last 5 days, and leave that is on now or starts within 2 weeks. Every new note needs a person in charge.
 
 ## Team mode (Google sign-in, company accounts only)
 
